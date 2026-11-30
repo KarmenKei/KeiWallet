@@ -1,5 +1,7 @@
 # KeiWallet
 
+[English](README.md) · [Монгол](README.mn.md)
+
 KeiWallet is a diploma project for issuing, holding, and verifying university enrollment certificates. The portal uses React, Express, Prisma, and PostgreSQL.
 
 ## Run locally
