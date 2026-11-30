@@ -1,0 +1,16 @@
+.DS_Store
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+
+issuer-key.pem
+
+issuer-keys/
+.network-accounts.json
+
+blockchain/artifacts/
+blockchain/cache/
+blockchain/.deployment.json

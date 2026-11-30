@@ -1,0 +1,150 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  STUDENT
+}
+
+enum AccessCodePurpose {
+  ACTIVATION
+  PASSWORD_RESET
+}
+
+enum EnrollmentStatus {
+  ENROLLED
+  INACTIVE
+}
+
+model Institution {
+  id              String           @id @default(uuid())
+  slug            String           @unique
+  name            String
+  countryCode     String?
+  issuerPublicKey String?          @unique
+  credentials     Credential[]
+  accounts        Account[]
+  students        StudentProfile[]
+}
+
+model Account {
+  id                 String              @id @default(uuid())
+  institutionId      String
+  institution        Institution         @relation(fields: [institutionId], references: [id])
+  email              String              @unique
+  fullName           String
+  role               Role
+  passwordHash       String
+  passwordVersion    Int                 @default(0)
+  student            StudentProfile?
+  accessCodes        StudentAccessCode[]
+  sessions           Session[]
+  issuedCredentials  Credential[]        @relation("CredentialIssuer")
+  revokedCredentials Credential[]        @relation("CredentialRevoker")
+}
+
+model StudentProfile {
+  id                String              @id @default(uuid())
+  institutionId     String
+  institution       Institution         @relation(fields: [institutionId], references: [id])
+  studentNumber     String
+  enrollmentStatus  EnrollmentStatus    @default(ENROLLED)
+  fullName          String
+  email             String              @unique
+  walletPublicKey   String?
+  retiredWalletKeys String[]            @default([])
+  walletRecoveryAt  DateTime?
+  accountId         String?             @unique
+  account           Account?            @relation(fields: [accountId], references: [id])
+  accessCodes       StudentAccessCode[]
+  credentials       Credential[]
+
+  @@unique([institutionId, studentNumber])
+  @@index([institutionId, fullName])
+}
+
+model StudentAccessCode {
+  id          String            @id @default(uuid())
+  studentId   String
+  student     StudentProfile    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy   Account           @relation(fields: [createdById], references: [id])
+  purpose     AccessCodePurpose
+  tokenHash   String            @unique
+  issuedAt    DateTime          @default(now())
+  expiresAt   DateTime
+  usedAt      DateTime?
+
+  @@unique([studentId, purpose])
+}
+
+model Session {
+  tokenHash       String   @id
+  accountId       String
+  account         Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  passwordVersion Int
+  expiresAt       DateTime
+
+  @@index([accountId])
+  @@index([expiresAt])
+}
+
+model Credential {
+  id                String                @id
+  institutionId     String
+  institution       Institution           @relation(fields: [institutionId], references: [id])
+  studentId         String
+  student           StudentProfile        @relation(fields: [studentId], references: [id])
+  studentName       String
+  issuerName        String
+  issueDate         String
+  expirationDate    String
+  signature         String
+  createdAt         DateTime              @default(now())
+  revokedAt         DateTime?
+  issuedById        String?
+  issuedBy          Account?              @relation("CredentialIssuer", fields: [issuedById], references: [id], onDelete: SetNull)
+  issuedByName      String?
+  revokedById       String?
+  revokedBy         Account?              @relation("CredentialRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
+  revokedByName     String?
+  holderPublicKey   String?
+  chainRequired     Boolean               @default(false)
+  anchorTx          String?
+  anchorBlock       Int?
+  revokeRequestedAt DateTime?
+  revocationTx      String?
+  revocationBlock   Int?
+  shares            CredentialShare[]
+  presentations     VerificationRequest[]
+
+  @@index([institutionId, createdAt])
+  @@index([studentId, createdAt])
+}
+
+model CredentialShare {
+  tokenHash    String     @id
+  credentialId String
+  credential   Credential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
+  expiresAt    DateTime
+
+  @@index([credentialId])
+}
+
+model VerificationRequest {
+  tokenHash    String      @id
+  viewerHash   String      @unique
+  verifierName String
+  expiresAt    DateTime
+  approvedAt   DateTime?
+  credentialId String?
+  credential   Credential? @relation(fields: [credentialId], references: [id], onDelete: SetNull)
+
+  @@index([expiresAt])
+}

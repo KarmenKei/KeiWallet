@@ -1,0 +1,13 @@
+{
+  "name": "keiwallet-blockchain",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "compile": "hardhat compile",
+    "node": "node scripts/local-node.mjs"
+  },
+  "devDependencies": {
+    "hardhat": "^3.23.0",
+    "solc": "0.8.28"
+  }
+}
