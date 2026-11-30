@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1000" viewBox="0 0 1440 1000">
+<defs><style>
+.txt{font-family:Inter,'Avenir Next',Arial,sans-serif;fill:#182B44}.muted{fill:#64758A}.small{font-size:13px}.label{font-size:12px;font-weight:700;letter-spacing:.7px}.body{font-size:15px}.heading{font-size:27px;font-weight:700;letter-spacing:-.8px}.cardtitle{font-size:17px;font-weight:700}.white{fill:#fff}.blue{fill:#17478F}.navy{fill:#122943}.mint{fill:#BCF5DC}
+</style></defs>
+<rect width="1440" height="1000" fill="#F6F9FD"/>
+<!-- top bar -->
+<rect width="1440" height="76" fill="#FFFFFF"/><path d="M0 75.5H1440" stroke="#D8E2EE"/>
+<rect x="48" y="19" width="38" height="38" rx="11" fill="#122943"/><path d="M59 47V29h5l8 10V29h5v18h-5l-8-10v10z" fill="#BCF5DC"/>
+<text x="98" y="45" class="txt" font-size="19" font-weight="800">KeiWallet</text>
+<text x="249" y="45" class="txt small" font-weight="650">University workspace</text>
+<text x="1160" y="38" class="txt body" font-weight="650">Registrar</text><text x="1160" y="56" class="muted small">Northstar University</text>
+<circle cx="1380" cy="38" r="20" fill="#EAF2FC"/><text x="1373" y="44" class="blue" font-size="15" font-weight="700">RB</text>
+<!-- sidebar -->
+<rect x="0" y="76" width="248" height="924" fill="#FFFFFF"/><path d="M247.5 76V1000" stroke="#D8E2EE"/>
+<text x="30" y="125" class="muted label">ISSUER TOOLS</text>
+<rect x="16" y="145" width="216" height="48" rx="10" fill="#EAF2FC"/><rect x="16" y="155" width="3" height="28" rx="2" fill="#17478F"/><text x="48" y="175" class="blue body" font-weight="700">▦  Student roster</text>
+<text x="48" y="231" class="muted body">＋  Issue certificate</text><text x="48" y="279" class="muted body">▤  Issued certificates</text>
+<rect x="20" y="838" width="208" height="132" rx="14" fill="#F1F6FD"/><text x="38" y="870" class="txt" font-size="14" font-weight="700">Trusted issuance</text><text x="38" y="898" class="muted small">Certificates are signed by</text><text x="38" y="918" class="muted small">your institution’s registered key.</text><circle cx="198" cy="944" r="10" fill="#D8F5E9"/><path d="m193 944 4 4 7-9" fill="none" stroke="#176553" stroke-width="2"/>
+<!-- main content -->
+<text x="292" y="130" class="muted label">REGISTRAR WORKSPACE  /  STUDENTS</text><text x="292" y="178" class="txt heading">Student roster</text><text x="292" y="207" class="muted body">Manage enrollment records and student access for certificate issuance.</text>
+<rect x="1120" y="145" width="256" height="48" rx="10" fill="#17478F"/><text x="1152" y="175" class="white body" font-weight="700">⇧  Import student roster</text>
+<!-- summary -->
+<rect x="292" y="242" width="332" height="108" rx="14" fill="#FFFFFF" stroke="#D8E2EE"/><text x="316" y="276" class="muted small">TOTAL STUDENTS</text><text x="316" y="322" class="txt" font-size="30" font-weight="700">1,284</text><text x="546" y="318" fill="#176553" font-size="13" font-weight="700">↑ 12 this term</text>
+<rect x="644" y="242" width="332" height="108" rx="14" fill="#FFFFFF" stroke="#D8E2EE"/><text x="668" y="276" class="muted small">ENROLLED</text><text x="668" y="322" class="txt" font-size="30" font-weight="700">1,196</text><rect x="844" y="296" width="102" height="28" rx="14" fill="#D8F5E9"/><text x="861" y="315" fill="#0E5140" class="small" font-weight="700">93% active</text>
+<rect x="996" y="242" width="380" height="108" rx="14" fill="#FFFFFF" stroke="#D8E2EE"/><text x="1020" y="276" class="muted small">AWAITING ACCOUNT ACTIVATION</text><text x="1020" y="322" class="txt" font-size="30" font-weight="700">28</text><text x="1110" y="317" class="blue small" font-weight="700">Review students →</text>
+<!-- table area -->
+<rect x="292" y="374" width="1084" height="576" rx="16" fill="#FFFFFF" stroke="#D8E2EE"/>
+<text x="320" y="417" class="cardtitle">Students</text><text x="320" y="441" class="muted small">Search and review the university’s enrollment roster.</text>
+<rect x="320" y="463" width="600" height="44" rx="8" fill="#FFFFFF" stroke="#A7B8CB"/><text x="340" y="491" class="muted body">⌕  Search by name, student number, or email</text>
+<rect x="1137" y="463" width="211" height="44" rx="8" fill="#FFFFFF" stroke="#A7B8CB"/><text x="1155" y="491" class="txt small">All students  ▾</text>
+<path d="M320 529H1348" stroke="#D8E2EE"/><text x="320" y="557" class="muted label">STUDENT</text><text x="716" y="557" class="muted label">STUDENT NUMBER</text><text x="920" y="557" class="muted label">ENROLLMENT</text><text x="1093" y="557" class="muted label">ACCOUNT</text><text x="1271" y="557" class="muted label">ACTION</text>
+<path d="M320 575H1348" stroke="#D8E2EE"/>
+<circle cx="343" cy="612" r="18" fill="#EAF2FC"/><text x="336" y="617" class="blue small" font-weight="700">AB</text><text x="374" y="608" class="txt body" font-weight="700">Ariun Bat</text><text x="374" y="628" class="muted small">ariun.bat@northstar.edu</text><text x="716" y="618" class="txt body">NSU-20481</text><rect x="920" y="597" width="91" height="28" rx="14" fill="#D8F5E9"/><text x="937" y="616" fill="#0E5140" class="small" font-weight="700">Enrolled</text><text x="1093" y="617" class="txt small">Active</text><text x="1271" y="617" class="blue small" font-weight="700">•••</text><path d="M320 652H1348" stroke="#D8E2EE"/>
+<circle cx="343" cy="690" r="18" fill="#F7EFD9"/><text x="336" y="695" fill="#815415" class="small" font-weight="700">ML</text><text x="374" y="686" class="txt body" font-weight="700">Mina Lee</text><text x="374" y="706" class="muted small">mina.lee@northstar.edu</text><text x="716" y="696" class="txt body">NSU-20482</text><rect x="920" y="675" width="91" height="28" rx="14" fill="#D8F5E9"/><text x="937" y="694" fill="#0E5140" class="small" font-weight="700">Enrolled</text><text x="1093" y="695" class="muted small">Awaiting activation</text><text x="1271" y="695" class="blue small" font-weight="700">Invite</text><path d="M320 730H1348" stroke="#D8E2EE"/>
+<circle cx="343" cy="768" r="18" fill="#FDECEE"/><text x="336" y="773" fill="#8A2A30" class="small" font-weight="700">JT</text><text x="374" y="764" class="txt body" font-weight="700">Jun Tanaka</text><text x="374" y="784" class="muted small">jun.tanaka@northstar.edu</text><text x="716" y="774" class="txt body">NSU-19806</text><rect x="920" y="753" width="91" height="28" rx="14" fill="#FFF2D7"/><text x="937" y="772" fill="#76460B" class="small" font-weight="700">Inactive</text><text x="1093" y="773" class="txt small">Active</text><text x="1271" y="773" class="blue small" font-weight="700">•••</text><path d="M320 808H1348" stroke="#D8E2EE"/>
+<text x="320" y="844" class="muted small">Showing 3 of 1,284 students</text><text x="1228" y="844" class="muted small">‹   1   2   3   …   43   ›</text>
+<rect x="1011" y="878" width="337" height="48" rx="10" fill="#F1F6FD"/><text x="1030" y="908" class="blue small" font-weight="700">Next step</text><text x="1098" y="908" class="txt small">Issue proof only for enrolled students.</text>
+</svg>
