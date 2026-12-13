@@ -3,6 +3,8 @@
   "private": true,
   "scripts": {
     "demo": "node scripts/demo.mjs",
+    "test:mobile": "node scripts/test-mobile.mjs",
+    "demo:mobile": "node scripts/demo.mjs --mobile",
     "transit:setup": "node scripts/setup-transit.mjs"
   }
 }
