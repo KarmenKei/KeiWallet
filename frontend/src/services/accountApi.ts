@@ -10,7 +10,7 @@ export type Account = {
 
 export type StudentEntry = { fullName: string; email: string; studentNumber: string }
 export type EnrollmentStatus = 'ENROLLED' | 'INACTIVE'
-export type RosterStudent = StudentEntry & { id: string; active: boolean; enrollmentStatus: EnrollmentStatus; walletKeyRegistered: boolean; walletRecoveryPending: boolean }
+export type RosterStudent = StudentEntry & { identity?: { department: string } | null; id: string; active: boolean; enrollmentStatus: EnrollmentStatus; walletKeyRegistered: boolean; walletRecoveryPending: boolean }
 export type InvitationDelivery = 'email' | 'preview'
 export type Invitation =
   | { mode: 'preview'; to: string; subject: string; text: string; link: string; expiresAt: string }
@@ -54,10 +54,10 @@ export const accountApi = {
   login: (email: string, password: string) => request<{ account: Account }>('auth/login', { email, password }),
   logout: () => request<void>('auth/logout', {}),
   completeCode: (mode: 'activate' | 'reset', code: string, password: string) =>
-    request<void>('auth/' + mode, { code, password }),
+    request<{ fullName: string; email: string } | undefined>('auth/' + mode, { code, password }),
   roster: () => request<{ students: RosterStudent[]; invitationDelivery: InvitationDelivery }>('admin/students'),
   previewImport: (csv: string) => request<ImportPreview>('admin/students/import/preview', { csv }),
-  commitImport: (csv: string, fingerprint: string) => request<ImportTotals>('admin/students/import/commit', { csv, fingerprint }),
+  commitImport: (csv: string, fingerprint: string, reason: string) => request<ImportTotals>('admin/students/import/commit', { csv, fingerprint, reason }),
   invite: (id: string) => request<Invitation>('admin/students/' + encodeURIComponent(id) + '/invitation', {}),
   addStudent: (student: StudentEntry) => request<{ student: RosterStudent }>('admin/students', student),
   resetCode: (id: string) => request<AccessCode>('admin/students/' + encodeURIComponent(id) + '/reset-code', {}),

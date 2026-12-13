@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Student bus pass · Campus Transit</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header><strong><i aria-hidden="true">CT</i> Campus Transit</strong><span>Campus bus network</span></header>
+  <main>
+    <section>
+      <p class="label">Student fares</p>
+      <h1>Ride for <br>half price.</h1>
+      <p class="intro">Get 30 days of unlimited campus bus rides with your university enrollment.</p>
+      <dl><div><dt>Standard fare</dt><dd>₮30,000</dd></div><div><dt>Student fare</dt><dd>₮15,000</dd></div></dl>
+      <p id="status" role="status">Checking your pass…</p>
+      <a id="open" target="_blank" rel="noopener" hidden>Open KeiWallet ↗</a>
+      <button hidden id="action"></button>
+      <small>Demo pass · No payment collected</small>
+    </section>
+    <aside aria-label="Bus pass">
+      <div class="top"><strong>CT / All routes</strong><span id="state">Preview</span></div>
+      <h2>Student <br>bus pass</h2>
+      <div class="route" aria-hidden="true"><b></b><b></b><b></b><b></b></div>
+      <div id="boarding" hidden>
+        <img id="qr" width="240" height="240" alt="Rotating boarding QR for the driver">
+        <strong id="countdown"></strong>
+        <details><summary>Manual code</summary><code id="manual"></code></details>
+      </div>
+      <div class="bottom">
+        <div><p class="label" id="term">Duration</p><strong id="expiry">30 days</strong></div>
+        <div><p class="label">Fare</p><strong>₮15,000</strong></div>
+      </div>
+      <p id="ref">Campus Transit · Student edition</p>
+    </aside>
+  </main>
+</body>
+</html>

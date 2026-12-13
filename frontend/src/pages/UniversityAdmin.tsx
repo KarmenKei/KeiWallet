@@ -1,3 +1,4 @@
+import { EditIdentity } from '../components/StudentIdentity'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   accountApi, type AccessCode, type ImportTotals, type Invitation, type InvitationDelivery, type RosterStudent,
@@ -185,6 +186,7 @@ export default function UniversityAdmin() {
               <span>{student.enrollmentStatus === 'INACTIVE' ? 'Inactive enrollment · ' : ''}{student.active ? 'Active account' : 'Awaiting activation'}</span>
             </div>
             <div className="roster-actions">
+            <EditIdentity studentId={student.id} department={student.identity?.department} />
             {(student.active || student.enrollmentStatus === 'ENROLLED') && (
               <button className="action action-secondary" type="button" disabled={pending}
                 onClick={() => void issueMessage(student)}

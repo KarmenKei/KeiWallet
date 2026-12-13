@@ -2,7 +2,15 @@
 
 [English](README.md) · [Монгол](README.mn.md)
 
-KeiWallet is a diploma project for issuing, holding, and verifying university enrollment certificates. The portal uses React, Express, Prisma, and PostgreSQL.
+KeiWallet is a diploma project for issuing, holding, and verifying university enrollment certificates and academic awards. The portal uses React, Express, Prisma, and PostgreSQL.
+
+## Start the whole demo
+
+With Node 22.13+, local PostgreSQL running, and `backend/.env` configured as described below, run **`npm run demo`** from the project root. Stop older individually launched demo processes once before using the new launcher. It installs missing dependencies, migrates the database, provisions the demo university, starts the registry and restores its demo records, syncs the roster, then checks the API, wallet and partner service. Leave the terminal open.
+
+Open [KeiMusic](http://127.0.0.1:4200) or [your wallet](http://localhost:5173/#account). After activation, sign-in shows your confirmed name and email. In **Student wallet → Connected apps**, disconnect KeiMusic to withdraw all of its existing approvals for that student. Future student-price reservations require fresh approval. Linking again requires a new request and wallet approval.
+
+KeiMusic checks enrollment when offering student pricing and checks again when the student reserves. A confirmed ticket keeps its booked price.
 
 ## Run locally
 
@@ -52,7 +60,7 @@ Open the same [Account page](http://127.0.0.1:5173/#account) for each registrar.
 3. Re-import updated records to match the existing student numbers. A missing row leaves the existing student record in place. Use `INACTIVE` for enrollment that has ended. Existing roster entries start as enrolled when upgrading. An import can update a student's name, enrollment, and pending university email. An activated student's email is tied to sign-in and stays fixed.
 4. Use **Awaiting activation** to find eligible students. Click **Preview activation email** locally and open the one-time link in a private window. Set a password and sign in with the student's university email. Each new invitation replaces the previous one and expires in 24 hours.
 5. Under **Issue certificate**, find an enrolled student and select the issue and expiration dates. Under **Issued certificates**, find the record by student name, number, ID, or status. Expand **Issuance history** to see who performed each action and when. Older records show their recorded timestamps and indicate when the staff member is unavailable.
-6. Open the student's wallet and create a verification link. Open the link while signed out to see **VERIFIED**. Revoke the certificate as the administrator, then reopen the same link to see **REVOKED**. Changing enrollment status controls future issuance. Existing certificates follow their expiration and revocation records.
+6. Open the student's wallet and create a verification link. Open the link while signed out to see **VERIFIED**. Revoke the certificate as the administrator, then reopen the same link to see **REVOKED**. Changing enrollment status controls enrollment issuance, student IDs and partner eligibility. Existing certificates follow their expiration and revocation records.
 
 A lost student password can be reset with a one-time code from the administrator. The administrator confirms the student's identity before sharing the code. Reset codes expire in 30 minutes. Resetting a password ends existing sessions and preserves access to certificates.
 
@@ -109,3 +117,94 @@ KEIWALLET_TEST_DATABASE_URL="$DATABASE_URL" npm run test:issuer
 ```
 
 With the local Hardhat node running and the registry compiled, run `KEIWALLET_TEST_DATABASE_URL="$DATABASE_URL" npm run test:registry` from `backend` to test the contract and live wallet flow together. The test deploys an isolated contract.
+
+## Campus Acoustic Night concert pass
+
+KeiMusic is a separate local partner app with a demo listener account per browser. The partner server stores one reservation per concert date per demo account in its own SQLite database. A student approves an ongoing eligibility check from their registered KeiWallet browser. KeiMusic receives the eligibility result and proof expiry date. It does not receive student names, email addresses, or credential IDs.
+
+1. Create a random key with `openssl rand -hex 32` and set `CAMPUS_MUSIC_PARTNER_KEY` to that value in `backend/.env`. Both demo servers read this setting.
+2. From `backend`, run `npm run db:generate` and `npm run db:migrate`. Start the local registry, API, and frontend as described above. Approve the university in the local registry. Use the roster worker below to enroll and invite students.
+3. From `frontend`, run `npm run music`. Open [Campus Acoustic Night](http://127.0.0.1:4200), choose **Verify with KeiWallet**, then **Open KeiWallet**. Sign in and approve in the wallet and return to the music tab. For a QR demo, use the reachable secure wallet address where the key was registered (`KEIWALLET_PUBLIC_URL`).
+4. Choose **Reserve student ticket · ₮10,000** to receive a printable QR ticket. Open **My Tickets** in the same browser to see reserved and used passes. Each show defaults to 100 seats. Set `CAMPUS_MUSIC_CAPACITY` in `backend/.env` to change that limit.
+
+For admission, use the private **KeiMusic staff entrance** link printed on startup. The default demo also saves it in `backend/.demo-outbox/keimusic-door.txt`. It rotates whenever KeiMusic restarts. Choose the show and scan with a keyboard-style QR reader or paste the ticket reference and click **Admit once**. A successful scan permanently marks the pass as used. Duplicate scans and mismatched dates are rejected.
+ General admission costs ₮20,000. To demonstrate a failed check, revoke the only valid certificate after approval but before reserving, then try the student ticket.
+
+Each student reservation consults the latest imported roster and the local registry. Renewed valid credentials for the same student and wallet key can maintain eligibility. A replaced wallet key requires fresh consent. The five-minute deadline applies to initial approval. The partner has no background revocation feed in this demo.
+
+### Automatic enrollment for the local demo
+
+Use **http://localhost:5173** for activation and wallet approval. Set `KEIWALLET_PUBLIC_URL=http://localhost:5173` in `backend/.env` if you previously configured another address. Existing wallet keys belong to the origin where you registered them.
+
+From `backend`, after bootstrap and migrations, start the worker:
+
+```sh
+KEIWALLET_DEMO_OUTBOX=./.demo-outbox npm run roster:sync -- examples/enrollment.csv --watch
+```
+
+For this fictional export the worker creates Ariun's roster record and writes a private invitation text file under `backend/.demo-outbox/`. Open its link, set a password, then sign in with `ariun.demo@example.test`. With SMTP configured the worker sends invitations directly to university addresses. Use the private outbox only for fictional local students.
+
+On KeiMusic select **Verify with KeiWallet → Open KeiWallet → Approve and share**. Approval registers the browser key on first use, reuses eligible proof or issues a certificate with a one-year validity period, and signs the request. Enrollment on file is rechecked independently of certificate expiry. A withdrawn certificate requires registrar review before automatic replacement on the same key.
+
+For a university export, supply its path via `KEIWALLET_ROSTER_FILE` and the existing institution slug via `KEIWALLET_ROSTER_INSTITUTION`. Run one worker per feed. It processes the file immediately, then every 15 minutes (`KEIWALLET_SYNC_MINUTES`). Publish complete files by atomic rename. The worker commits 250 rows per batch. A malformed later batch leaves earlier commits intact; correct the export and rerun. Existing current activation codes are preserved on retry. Mark ended enrollment explicitly as `INACTIVE`; omission leaves a record in place.
+
+Registrars can still register a student, correct a roster by CSV, issue or revoke proof, reset passwords, and recover wallet keys. Roster updates record the actor, reason and changed fields in `RosterAudit`. Correct permanent discrepancies in the university source too, because the next export reapplies its values.
+
+## Partner enrollment API
+
+Register an organization at [Developers](http://localhost:5173/#developers), submit an app for a university, and have that university's administrator review it under **Account → Partners**. Open **My applications → Generate API key** for the approved app. Save the one-time value in the partner server's secret store. KeiWallet keeps a hash and the last six characters. Each approved application has one active key.
+
+Use the local API at `http://127.0.0.1:4000/api/partners`. The following Node.js example runs on the partner server. Set `KEIWALLET_PARTNER_KEY` there and configure `KEIWALLET_PUBLIC_URL` on KeiWallet to the wallet address students can open.
+
+```js
+async function partner(path, body) {
+  const response = await fetch('http://127.0.0.1:4000/api/partners/' + path, {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + process.env.KEIWALLET_PARTNER_KEY,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) throw new Error('Verification unavailable: ' + response.status)
+  return response.json()
+}
+
+const { approvalUrl, viewerToken, expiresAt } = await partner('requests', {})
+// Save viewerToken against the signed-in user's server-side account.
+// Send approvalUrl and expiresAt to that user's browser.
+// On return from the wallet, use the saved token to check eligibility.
+const result = await partner('status', { viewerToken })
+```
+
+The request returns HTTP 201 with a five-minute approval link, its raw challenge token, a private viewer token and the expiry time. The registered app and university come from the bearer key. The student sees the organization, website and approved purpose. The server accepts up to 20 new requests per application per minute.
+
+- `WAITING` means the student can still approve the link.
+- `STUDENT` confirms current eligibility and includes `validUntil` (certificate expiration date). Recheck at the point of granting the benefit.
+- `STANDARD` means eligibility is unconfirmed. An expired request or disconnected account requires fresh approval.
+
+Use `GET /api/partners/ready` with the same authorization header to check connectivity. HTTP 401 requires a valid key, 429 requires backing off, and 503 indicates temporary unavailability. Grant a benefit only after a successful STUDENT response. Keep the key and viewer tokens private. Rotation replaces the key immediately and preserves existing connections. Revocation cancels pending requests and disconnects existing grants. Students can withdraw consent per app in **Connected apps**.
+
+## Campus Transit student bus pass
+
+Start the local services with `npm run demo`. On a fresh demo, run `npm run transit:setup` once in a second terminal while the API is running, then restart the demo. This explicit setup signs in with the configured demo administrator, registers a fictional developer, submits Campus Transit to the administrator's university, approves that application and generates its key through the same endpoints as the portal.
+
+The demo stores developer sign-in details in `partners/campus-transit/.env.developer` and the server key in `partners/campus-transit/.env`. Both are ignored by Git. For manual setup, use an approved application's **Generate API key** control and save `KEIWALLET_PARTNER_KEY` in the latter file. After rotating a key, update the file and restart the demo. Startup never regenerates a revoked key.
+
+1. Open [Campus Transit](http://127.0.0.1:4300), choose **Verify with KeiWallet** and open the wallet.
+2. Sign in as an enrolled student of the approving university, review the purpose and approve. Return to Transit and activate the 30-day pass for ₮15,000. The standard fare is ₮30,000. This demo collects no payment.
+3. Choose **Refresh pass for boarding** to recheck enrollment. The same browser keeps the pass across reloads. Disconnect Campus Transit under **Student wallet → Connected apps** to pause it on the next check. Reapproval restores the remaining term. The original expiration date stays fixed.
+
+The partner stores a server-side verification reference and pass details in its own SQLite database. The active pass displays a QR that rotates every 30 seconds. The driver checks current eligibility and expiry online. Each successful boarding consumes only that code. The rider can refresh immediately for another ride without extending the 30-day term.
+
+### Driver scanner
+
+Open the private link in `partners/campus-transit/.env.driver-link` on the demo computer. The link changes whenever the server restarts. Select **Start camera** and point it at the rider’s QR, or use a USB scanner. For a single-computer demo, open **Manual code** on the pass and paste it into the driver page before the countdown ends. Click **Verify ride**. Scan the same code again to demonstrate replay rejection, then refresh the pass for another boarding.
+
+For standalone registry tests, install the transit dependencies with `npm ci --prefix partners/campus-transit`. The demo launcher installs them automatically for configured Transit instances.
+
+## Academic wallet and diploma documentation
+
+Open **Student wallet → Student ID** to present a rotating ID, or **History** to review verification and consent activity. In the university workspace, **Students → Edit student ID** manages portraits and departments, **Issue certificate** selects a credential type, and **Analytics** reports university activity.
+
+See [the domain model, sequence diagrams, admission states and evaluation checklist](docs/diploma.md).

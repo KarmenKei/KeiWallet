@@ -1,3 +1,6 @@
+import { validProof } from './walletProof.js'
+import { CredentialKind } from '@prisma/client'
+import { logActivity } from './activity.js'
 import { randomUUID, sign } from 'node:crypto'
 import { Router } from 'express'
 import { db } from './db.js'
@@ -20,6 +23,19 @@ function signingKeyFor(institution) {
     // Missing or invalid private key files are configuration errors.
   }
   throw new RequestError(503, 'The registered signing key is unavailable for this institution.')
+}
+
+function createSignedCredential(tx, student, institution, issueDate, expirationDate, actor, kind = 'ENROLLMENT', detail = null) {
+  const institutionId = institution.id
+  const data = {
+    id: randomUUID(), kind, detail, institutionId, studentId: student.id, studentName: student.fullName,
+    issuerName: institution.name, issueDate, expirationDate, holderPublicKey: student.walletPublicKey,
+  }
+  const signature = sign(null, signedBytes(data), signingKeyFor(institution)).toString('base64url')
+  return tx.credential.create({
+    data: { ...data, signature, chainRequired: registryEnabled, issuedById: actor?.id, issuedByName: actor?.fullName ?? 'Automatic enrollment issuance' },
+    include: historyFields,
+  })
 }
 
 function readDate(value) {
@@ -59,7 +75,12 @@ issuerCredentials.get('/', async (request, response) => {
 })
 
 issuerCredentials.post('/', async (request, response) => {
-  const { studentId, issueDate: issue, expirationDate: expiration } = request.body ?? {}
+  const { studentId, kind = 'ENROLLMENT', issueDate: issue, expirationDate: expiration } = request.body ?? {}
+  if (!Object.values(CredentialKind).includes(kind)) throw new RequestError(400, 'Choose a credential type.')
+  const detail = kind !== 'ENROLLMENT' && typeof request.body?.detail === 'string' ? request.body.detail.trim() : null
+  if (kind !== 'ENROLLMENT' && (!detail || detail.length > 200 || detail.includes('\0'))) {
+    throw new RequestError(400, 'Describe the award or qualification in 1–200 characters.')
+  }
   const issueDate = readDate(issue)
   const expirationDate = readDate(expiration)
   if (!issueDate || issueDate > currentDate() || !expirationDate || expirationDate <= issueDate) {
@@ -76,21 +97,13 @@ issuerCredentials.post('/', async (request, response) => {
       select: { id: true, fullName: true, enrollmentStatus: true, walletPublicKey: true, walletRecoveryAt: true },
     })
     if (!student) throw new RequestError(404, 'Student record not found.')
-    if (student.enrollmentStatus !== 'ENROLLED') {
+    if (kind === 'ENROLLMENT' && student.enrollmentStatus !== 'ENROLLED') {
       throw new RequestError(409, 'Enrollment certificates can only be issued to enrolled students.')
     }
     if (student.walletRecoveryAt) throw new RequestError(409, 'Finish wallet recovery before issuing a replacement.')
     const institution = await tx.institution.findUniqueOrThrow({ where: { id: institutionId } })
     if (!institution.issuerPublicKey) throw new RequestError(503, 'Register this institution’s signing key before issuing.')
-    const data = {
-      id: randomUUID(), institutionId, studentId: student.id, studentName: student.fullName,
-      issuerName: institution.name, issueDate, expirationDate, holderPublicKey: student.walletPublicKey,
-    }
-    const signature = sign(null, signedBytes(data), signingKeyFor(institution)).toString('base64url')
-    return tx.credential.create({
-      data: { ...data, signature, chainRequired: registryEnabled, issuedById: request.account.id, issuedByName: request.account.fullName },
-      include: historyFields,
-    })
+    return createSignedCredential(tx, student, institution, issueDate, expirationDate, request.account, kind, detail)
   }, { isolationLevel: 'Serializable' })
   if (credential.chainRequired) {
     try { credential = await syncCredential(credential.id, institutionId) ?? credential } catch { /* Retry from issuance history. */ }
@@ -123,6 +136,34 @@ studentCredentials.use(requireSession, (request, _response, next) => {
   next()
 })
 
+studentCredentials.post('/prepare', async (request, response) => {
+  const institutionId = request.account.institutionId
+  if (!registryEnabled) throw new RequestError(503, 'Live verification requires the university registry.')
+  const institution = await db.institution.findUniqueOrThrow({ where: { id: institutionId } })
+  await requireApprovedInstitution(institution)
+  const today = currentDate()
+  let record = await db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT "id" FROM "StudentProfile" WHERE "accountId" = ${request.account.id} FOR UPDATE`
+    const student = await tx.studentProfile.findUniqueOrThrow({ where: { accountId: request.account.id } })
+    if (student.institutionId !== institutionId || student.enrollmentStatus !== 'ENROLLED') {
+      throw new RequestError(409, 'Your university roster does not show active enrollment. Contact your registrar.')
+    }
+    if (!student.walletPublicKey || student.walletRecoveryAt) throw new RequestError(409, 'Finish wallet setup or recovery first.')
+    const scope = { kind: 'ENROLLMENT', studentId: student.id, institutionId, holderPublicKey: student.walletPublicKey, chainRequired: true }
+    const usable = await tx.credential.findFirst({ where: { ...scope, revokedAt: null, revokeRequestedAt: null,
+      expirationDate: { gt: today } }, orderBy: { createdAt: 'desc' }, include: historyFields })
+    if (usable) return usable
+    const latest = await tx.credential.findFirst({ where: scope, orderBy: { createdAt: 'desc' } })
+    if (latest?.revokedAt || latest?.revokeRequestedAt) throw new RequestError(409, 'Your certificate was withdrawn. Ask your registrar to review it.')
+    return createSignedCredential(tx, student, institution, today, currentDate(new Date(Date.now() + 365 * 86400000)))
+  })
+  if (!record.anchorTx) {
+    try { record = await syncCredential(record.id, institutionId) }
+    catch { throw new RequestError(503, 'Certificate saved. Retry when the university registry is available.') }
+  }
+  response.json({ credential: view(record) })
+})
+
 studentCredentials.get('/', async (request, response) => {
   const records = await db.credential.findMany({
     where: { student: { accountId: request.account.id }, institutionId: request.account.institutionId },
@@ -131,20 +172,55 @@ studentCredentials.get('/', async (request, response) => {
   response.json({ credentials: records.map((record) => view(record)) })
 })
 
+studentCredentials.get('/identity', async (req, res) => {
+  const profile = await db.studentProfile.findUniqueOrThrow({
+    where: { accountId: req.account.id },
+    select: { fullName: true, studentNumber: true, enrollmentStatus: true, identity: true },
+  })
+  res.json(profile)
+})
+
+studentCredentials.get('/activity', async (req, res) => {
+  const events = await db.walletActivity.findMany({
+    where: { student: { accountId: req.account.id } },
+    select: { id: true, source: true, action: true, outcome: true, createdAt: true },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 51,
+    ...(typeof req.query.before === 'string' && { cursor: { id: req.query.before }, skip: 1 }),
+  })
+  res.json({ events: events.slice(0, 50), more: events.length > 50 })
+})
+
 studentCredentials.post('/:id/share', async (request, response) => {
   const record = await db.credential.findFirst({
     where: { id: request.params.id, student: { accountId: request.account.id }, institutionId: request.account.institutionId },
   })
   if (!record) throw new RequestError(404, 'Credential not found.')
   if (view(record).status !== 'ACTIVE') throw new RequestError(409, 'Only active credentials can be shared.')
+  const identity = request.body?.identity === true
+  if (identity) {
+    const profile = await db.studentProfile.findUniqueOrThrow({ where: { id: record.studentId } })
+    const { timestamp, proof } = request.body
+    if (!Number.isSafeInteger(timestamp) || Math.abs(Date.now() - timestamp) > 30000 ||
+        !validProof(record.holderPublicKey, proof, ['keiwallet:student-id:v1', record.id, String(timestamp)])) {
+      throw new RequestError(403, 'Show your ID from the registered wallet browser.')
+    }
+    if (!validIdentity(record, profile)) throw new RequestError(409, 'An eligible enrollment certificate and current wallet are required.')
+  }
   const token = makeSecret()
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+  const expiresAt = new Date(Date.now() + (identity ? 30000 : 7 * 86400000))
   await db.$transaction([
     db.credentialShare.deleteMany({ where: { credentialId: record.id, expiresAt: { lte: new Date() } } }),
-    db.credentialShare.create({ data: { tokenHash: secretHash(token), expiresAt, credentialId: record.id } }),
+    db.credentialShare.create({ data: { tokenHash: secretHash(token), expiresAt, credentialId: record.id, identity } }),
+    ...(!identity ? [logActivity(record.studentId, 'Student wallet', 'Sharing link', 'Created')] : []),
   ])
   response.status(201).json({ token, expiresAt })
 })
+
+function validIdentity(record, profile) {
+  return record.kind === 'ENROLLMENT' && profile.enrollmentStatus === 'ENROLLED' && !profile.walletRecoveryAt &&
+    record.chainRequired && record.holderPublicKey && profile.walletPublicKey === record.holderPublicKey &&
+    profile.fullName === record.studentName
+}
 
 publicCredentials.get('/:token', async (request, response) => {
   const token = request.params.token
@@ -156,5 +232,19 @@ publicCredentials.get('/:token', async (request, response) => {
     } } },
   })
   if (!share || share.expiresAt <= new Date()) throw new RequestError(404, 'This verification link is invalid or expired.')
-  response.json(await assessCredential(share.credential))
+  const record = share.credential
+  const verification = await assessCredential(record)
+  if (share.identity) {
+    const profile = await db.studentProfile.findUniqueOrThrow({ where: { id: record.studentId }, include: { identity: true } })
+    if (!validIdentity(record, profile) || share.expiresAt <= new Date()) {
+      await logActivity(record.studentId, 'Student ID', 'Verification', 'Declined')
+      throw new RequestError(410, 'This student ID is no longer valid.')
+    }
+    if (verification.result === 'VERIFIED') {
+      verification.identity = { studentNumber: profile.studentNumber, department: profile.identity?.department,
+        photo: profile.identity?.photo, expiresAt: share.expiresAt }
+    }
+  }
+  await logActivity(record.studentId, share.identity ? 'Student ID' : 'Shared link', 'Verification', verification.result)
+  response.json(verification)
 })

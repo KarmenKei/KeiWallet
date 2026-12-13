@@ -1,11 +1,15 @@
+import StudentIdentity from '../components/StudentIdentity'
+import Activity from '../components/Activity'
 import { useEffect, useState } from 'react'
 import CredentialCard from '../components/CredentialCard'
+import ConnectedApps from '../components/ConnectedApps'
 import WalletKeySetup from '../components/WalletKeySetup'
 import Workspace from '../components/Workspace'
 import type { Account } from '../services/accountApi'
 import { credentialApi, verifyLink, type Credential } from '../services/credentialService'
 
 export default function StudentWallet({ account }: { account: Account }) {
+  const [tab, setTab] = useState('Credentials')
   const [certificates, setCertificates] = useState<Credential[] | null>(null)
   const [error, setError] = useState('')
   const [creatingLink, setCreatingLink] = useState(false)
@@ -13,12 +17,13 @@ export default function StudentWallet({ account }: { account: Account }) {
   const [copyStatus, setCopyStatus] = useState('')
 
   useEffect(() => {
+    if (tab !== 'Credentials') return
     let current = true
     credentialApi.wallet()
       .then(({ credentials }) => { if (current) setCertificates(credentials) })
       .catch((error: Error) => { if (current) setError(error.message) })
     return () => { current = false }
-  }, [])
+  }, [tab])
 
   async function createLink(id: string) {
     setCreatingLink(true)
@@ -36,7 +41,13 @@ export default function StudentWallet({ account }: { account: Account }) {
   }
 
   return (
-    <Workspace title="Student wallet" description={account.fullName + ' · ' + account.institution}>
+    <Workspace title="Student wallet" description={account.fullName + ' · ' + account.institution}
+      toolbar={['Credentials', 'Student ID', 'Connected apps', 'History'].map(name =>
+        <button key={name} aria-pressed={name === tab} onClick={() => setTab(name)}>{name}</button>)}>
+      {tab === 'Student ID' && <StudentIdentity account={account} />}
+      {tab === 'History' && <Activity />}
+      {tab === 'Connected apps' && <ConnectedApps />}
+      {tab === 'Credentials' && <>
       <h2>Your certificates</h2>
       <WalletKeySetup key={account.id} accountId={account.id} />
       {error && <p className="feedback feedback-error status-result" role="alert">{error}</p>}
@@ -77,6 +88,7 @@ export default function StudentWallet({ account }: { account: Account }) {
           </li>
         ))}
       </ul>
+      </>}
     </Workspace>
   )
 }

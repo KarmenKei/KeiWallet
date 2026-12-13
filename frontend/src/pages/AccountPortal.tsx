@@ -26,6 +26,7 @@ export default function AccountPortal({ account, activationCode, presentToken, c
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
+  const [loginEmail, setLoginEmail] = useState('')
   const signingIn = mode === 'login'
 
   function changeMode(next: Mode) {
@@ -51,11 +52,12 @@ export default function AccountPortal({ account, activationCode, presentToken, c
         onSignIn(account)
       } else {
         const code = mode === 'activate' && prefilled ? activationCode : String(data.get('code'))
-        await accountApi.completeCode(mode, code, password)
+        const identity = await accountApi.completeCode(mode, code, password)
         setPrefilled(false)
         setMode('login')
-        setNotice(mode === 'activate'
-          ? 'Account activated. Sign in with your university email and new password.'
+        if (identity) setLoginEmail(identity.email)
+        setNotice(identity
+          ? `Account activated for ${identity.fullName}. Sign in with your new password.`
           : 'Password changed. Sign in with your new password.')
       }
     } catch (error) {
@@ -106,7 +108,7 @@ export default function AccountPortal({ account, activationCode, presentToken, c
       {notice && <p className="feedback feedback-success" role="status">{notice}</p>}
       <form key={mode} className="form-stack" onSubmit={submit}>
         {signingIn
-          ? <label className="field">University email<input name="email" type="email" autoComplete="username" required maxLength={254} /></label>
+          ? <label className="field">University email<input name="email" defaultValue={loginEmail} type="email" autoComplete="username" required maxLength={254} /></label>
           : (mode === 'reset' || !prefilled) && <label className="field">One-time code<input name="code" autoComplete="one-time-code" spellCheck={false} required maxLength={60} /></label>}
         <label className="field">{signingIn ? 'Password' : 'New password'}
           <input name="password" type="password" autoComplete={signingIn ? 'current-password' : 'new-password'}

@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import Workspace from '../components/Workspace'
-import type { Account } from '../services/accountApi'
-import { credentialApi, type Credential } from '../services/credentialService'
-import { findDeviceKey, signWithDevice } from '../services/deviceKey'
+import { request, type Account } from '../services/accountApi'
+import { credentialNames, credentialApi, type Credential } from '../services/credentialService'
+import { registeredDevice, signWithDevice } from '../services/deviceKey'
 import { walletApi, type LiveChallenge } from '../services/walletApi'
 
 export default function PresentCredential({ account, token }: { account: Account; token: string }) {
@@ -28,15 +28,14 @@ export default function PresentCredential({ account, token }: { account: Account
 
   async function approve(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const credentialId = String(new FormData(event.currentTarget).get('credential'))
+    const selection = new FormData(event.currentTarget).get('credential')
     setPending(true)
     setError('')
     try {
-      const local = await findDeviceKey(account.id)
-      const status = await walletApi.key()
-      if (!local || status.publicKey !== local.publicKey || status.recoveryPending) {
-        throw new Error('Open this request in the browser where you registered your wallet key.')
-      }
+      const local = await registeredDevice(account.id)
+      const credentialId = challenge?.partner
+        ? (await request<{ credential: Credential }>('student/credentials/prepare', {})).credential.id
+        : String(selection)
       const proof = await signWithDevice(local, ['keiwallet:live-verification:v1', token, credentialId])
       await walletApi.approve(token, credentialId, proof)
       setApproved(true)
@@ -51,16 +50,17 @@ export default function PresentCredential({ account, token }: { account: Account
       {approved ? <p className="feedback feedback-success" role="status">Approved. The verifier can now review the result.</p> : challenge && (
         <>
           <h2>{challenge.verifierName}</h2>
-          <p>The verifier entered this name. Confirm who made the request before approving.</p>
+          <p>{challenge.partner ? challenge.verifierName + ' will receive your enrollment eligibility and its validity date. Return to the app after approval.' : 'The verifier entered this name. Confirm who made the request before approving.'}</p>
+          {challenge.organization && <p>{challenge.organization} · {challenge.website}</p>}
           <p>Expires at {new Date(challenge.expiresAt).toLocaleTimeString()}.</p>
           <ul>{challenge.claims.map((claim) => <li key={claim}>{claim}</li>)}</ul>
-          {credentials.length > 0 ? (
+          {challenge.partner || credentials.length > 0 ? (
             <form className="form-stack" onSubmit={approve}>
-              <label className="field">Credential to share
+               {challenge.partner ? <p>KeiWallet will use your registered browser and current enrollment certificate. On first use it sets up your wallet key and obtains a certificate from your university.</p> : <label className="field">Credential to share
                 <select name="credential" defaultValue={credentials[0].id}>
-                  {credentials.map((item) => <option key={item.id} value={item.id}>{item.issuerName} · {item.issueDate}</option>)}
+                  {credentials.map((item) => <option key={item.id} value={item.id}>{credentialNames[item.kind]} · {item.detail ?? item.issuerName} · {item.issueDate}</option>)}
                 </select>
-              </label>
+              </label>}
               <button className="action action-primary" disabled={pending}>Approve and share</button>
             </form>
           ) : <p>Your wallet needs an active blockchain credential issued to its registered key.</p>}

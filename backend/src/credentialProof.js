@@ -5,6 +5,9 @@ import { credentialDigest, inspectRegistry } from './registry.js'
 export function signedBytes(record) {
   const fields = [record.id, record.institutionId, record.studentId,
     record.studentName, record.issuerName, record.issueDate, record.expirationDate]
+  if ((record.kind ?? 'ENROLLMENT') !== 'ENROLLMENT' || record.detail != null) {
+    return Buffer.from(JSON.stringify(['keiwallet:academic:v3', record.kind, record.detail, ...fields, record.holderPublicKey]))
+  }
   return Buffer.from(JSON.stringify(record.holderPublicKey
     ? ['keiwallet:enrollment:v2', ...fields, record.holderPublicKey]
     : ['keiwallet:enrollment:v1', ...fields]))
@@ -20,6 +23,7 @@ export function credentialStatus(record, now = new Date()) {
 
 export function view(record, now) {
   return {
+    kind: record.kind, detail: record.detail,
     id: record.id, studentName: record.studentName, issuerName: record.issuerName,
     issueDate: record.issueDate, expirationDate: record.expirationDate, status: credentialStatus(record, now),
     holderBound: Boolean(record.holderPublicKey), chainRequired: record.chainRequired,

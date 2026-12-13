@@ -1,13 +1,15 @@
+import Analytics from '../components/Analytics'
+import { PartnerReviews } from './Partners'
 import { useEffect, useState, type FormEvent } from 'react'
 import CredentialCard from '../components/CredentialCard'
 import Workspace from '../components/Workspace'
 import { accountApi, type Account, type RosterStudent } from '../services/accountApi'
-import { credentialApi, type Credential, type IssuedCredential } from '../services/credentialService'
+import { credentialApi, credentialNames, type CredentialKind, type Credential, type IssuedCredential } from '../services/credentialService'
 import UniversityAdmin from './UniversityAdmin'
 
-type Section = 'Students' | 'Issue certificate' | 'Issued certificates'
+type Section = 'Students' | 'Issue certificate' | 'Issued certificates' | 'Partners' | 'Analytics'
 const regions = new Intl.DisplayNames(['en'], { type: 'region' })
-const sections: Section[] = ['Students', 'Issue certificate', 'Issued certificates']
+const sections: Section[] = ['Students', 'Issue certificate', 'Issued certificates', 'Partners', 'Analytics']
 
 function IssueCertificate({ onIssued }: { onIssued: (credential: Credential) => void }) {
   const [students, setStudents] = useState<RosterStudent[] | null>(null)
@@ -15,12 +17,13 @@ function IssueCertificate({ onIssued }: { onIssued: (credential: Credential) => 
   const [pending, setPending] = useState(false)
   const today = new Date().toISOString().slice(0, 10)
   const [studentQuery, setStudentQuery] = useState('')
+  const [kind, setKind] = useState<CredentialKind>('ENROLLMENT')
   const [selected, setSelected] = useState('')
 
   useEffect(() => {
     let current = true
     accountApi.roster()
-      .then(({ students }) => { if (current) setStudents(students.filter((student) => student.enrollmentStatus === 'ENROLLED')) })
+      .then(({ students }) => { if (current) setStudents(students) })
       .catch((error: Error) => { if (current) setError(error.message) })
     return () => { current = false }
   }, [])
@@ -32,6 +35,7 @@ function IssueCertificate({ onIssued }: { onIssued: (credential: Credential) => 
     setPending(true)
     try {
       const { credential } = await credentialApi.issue({
+        kind, detail: String(fields.get('detail') ?? ''),
         studentId: String(fields.get('studentId')),
         issueDate: String(fields.get('issueDate')),
         expirationDate: String(fields.get('expirationDate')),
@@ -45,17 +49,25 @@ function IssueCertificate({ onIssued }: { onIssued: (credential: Credential) => 
   }
 
   const term = studentQuery.trim().toLocaleLowerCase()
-  const matches = students?.filter((student) => student.id === selected
+  const matches = students?.filter(student => kind !== 'ENROLLMENT' || student.enrollmentStatus === 'ENROLLED').filter((student) => student.id === selected
     || [student.fullName, student.studentNumber].some((field) => field.toLocaleLowerCase().includes(term)))
 
   return (
     <>
-      <h2>New enrollment certificate</h2>
+      <h2>Issue an academic credential</h2>
       {!students && !error && <p role="status">Loading students…</p>}
       {students?.length === 0 && <p>Add an enrolled student to the roster before issuing a certificate.</p>}
       {!!students?.length && (
         <form id="issue-form" onSubmit={issue}>
-          <label className="field">Find an enrolled student
+          <label className="field">Credential type
+            <select value={kind} onChange={event => { setKind(event.target.value as CredentialKind); setSelected('') }}>
+              {Object.entries(credentialNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          {kind !== 'ENROLLMENT' && <label className="field">Award or qualification
+            <input key={kind} required maxLength={200} name="detail" placeholder="Enter the official title and relevant details" />
+          </label>}
+          <label className="field">Find a student
             <input type="search" value={studentQuery} onChange={(event) => {
               setStudentQuery(event.currentTarget.value)
               setSelected('')
@@ -68,11 +80,11 @@ function IssueCertificate({ onIssued }: { onIssued: (credential: Credential) => 
                 onChange={(event) => setSelected(event.currentTarget.value)} required>
                 <option value="" disabled>Select a student</option>
                 {matches?.map((student) => (
-                  <option key={student.id} value={student.id}>{student.fullName} · {student.studentNumber}{student.walletKeyRegistered && !student.walletRecoveryPending ? ' · Wallet key ready' : ''}</option>
+                  <option key={student.id} value={student.id}>{student.fullName} · {student.studentNumber}{student.enrollmentStatus === 'INACTIVE' && ' · Inactive'}{student.walletKeyRegistered && !student.walletRecoveryPending ? ' · Wallet key ready' : ''}</option>
                 ))}
               </select>
             </div>
-            {matches?.length === 0 && <small>No enrolled students match your search.</small>}
+            {matches?.length === 0 && <small>No eligible students match your search.</small>}
           </div>
           <div className="form-grid">
             <label className="field">Issue date<input name="issueDate" type="date" defaultValue={today} max={today} required /></label>
@@ -123,7 +135,7 @@ function IssuedCertificates({ notice }: { notice: string }) {
   const term = query.trim().toLocaleLowerCase()
   const visible = credentials?.filter((credential) =>
     (status === 'ALL' || credential.status === status)
-    && [credential.studentName, credential.studentNumber, credential.id]
+    && [credential.studentName, credential.studentNumber, credential.id, credentialNames[credential.kind], credential.detail ?? '']
       .some((field) => field.toLocaleLowerCase().includes(term)),
   )
 
@@ -218,6 +230,8 @@ export default function IssuerDashboard({ account }: { account: Account }) {
         <button key={name} type="button" aria-pressed={section === name}
           onClick={() => { setNotice(''); setSection(name) }}>{name}</button>
       ))}>
+      {section === 'Analytics' && <Analytics />}
+      {section === 'Partners' && <PartnerReviews />}
       {section === 'Students' && <UniversityAdmin />}
       {section === 'Issue certificate' && <IssueCertificate onIssued={(credential) => {
         setNotice(credential.status === 'PENDING'

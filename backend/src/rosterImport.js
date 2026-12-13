@@ -39,29 +39,30 @@ function readCsv(csv) {
   }
   if (rows.length < 1 || rows.length > maxRows) throw new RequestError(400, 'Include between 1 and 500 student rows.')
 
-  return rows.map(({ info, record }) => {
-    const line = info.lines
-    try {
-      if (record.length !== headers.length) throw new RequestError(400, 'This row must contain four fields.')
-      const field = (key) => record[header.indexOf(key)]
-      const enrollmentStatus = field('enrollment_status').toUpperCase()
-      if (enrollmentStatus !== 'ENROLLED' && enrollmentStatus !== 'INACTIVE') {
-        throw new RequestError(400, 'Enrollment status must be ENROLLED or INACTIVE.')
-      }
-      return {
-        line,
-        data: {
-          studentNumber: readStudentText(field('student_number'), 40, 'student number'),
-          fullName: readStudentText(field('full_name'), 100, 'student name'),
-          email: readStudentEmail(field('university_email')),
-          enrollmentStatus,
-        },
-      }
-    } catch (error) {
-      if (!(error instanceof RequestError)) throw error
-      return { line, error: error.message }
+  return rows.map(({ info, record }) => parseRow(header, record, info.lines))
+}
+
+export function parseRow(header, record, line) {
+  try {
+    if (record.length !== headers.length) throw new RequestError(400, 'This row must contain four fields.')
+    const field = (key) => record[header.indexOf(key)]
+    const enrollmentStatus = field('enrollment_status').toUpperCase()
+    if (enrollmentStatus !== 'ENROLLED' && enrollmentStatus !== 'INACTIVE') {
+      throw new RequestError(400, 'Enrollment status must be ENROLLED or INACTIVE.')
     }
-  })
+    return {
+      line,
+      data: {
+        studentNumber: readStudentText(field('student_number'), 40, 'student number'),
+        fullName: readStudentText(field('full_name'), 100, 'student name'),
+        email: readStudentEmail(field('university_email')),
+        enrollmentStatus,
+      },
+    }
+  } catch (error) {
+    if (!(error instanceof RequestError)) throw error
+    return { line, error: error.message }
+  }
 }
 
 async function planImport(tx, institutionId, rows) {
@@ -116,11 +117,14 @@ export async function previewImport(institutionId, csv) {
   return { rows: results, fingerprint }
 }
 
-export async function commitImport(institutionId, csv, fingerprint) {
-  const rows = readCsv(csv)
+export async function commitImport(institutionId, csv, fingerprint, audit) {
+  return applyRows(institutionId, readCsv(csv), fingerprint, audit)
+}
+
+export async function applyRows(institutionId, rows, fingerprint, audit) {
   return db.$transaction(async (tx) => {
     const planned = await planImport(tx, institutionId, rows)
-    if (planned.fingerprint !== fingerprint || planned.plan.some((row) => row.error)) {
+    if ((fingerprint !== undefined && planned.fingerprint !== fingerprint) || planned.plan.some((row) => row.error)) {
       throw new RequestError(409, 'Preview the file again and fix any errors before importing.')
     }
     let created = 0
@@ -140,6 +144,11 @@ export async function commitImport(institutionId, csv, fingerprint) {
       }
       if (existing.email !== data.email || (existing.enrollmentStatus !== data.enrollmentStatus && data.enrollmentStatus === 'INACTIVE')) {
         await tx.studentAccessCode.deleteMany({ where: { studentId: existing.id, purpose: 'ACTIVATION', usedAt: null } })
+      }
+      if (audit) {
+        const changes = Object.fromEntries(Object.entries(data).filter(([key, value]) => existing[key] !== value)
+          .map(([key, value]) => [key, { before: existing[key], after: value }]))
+        await tx.rosterAudit.create({ data: { institutionId, studentNumber: data.studentNumber, changes, ...audit } })
       }
       updated++
     }

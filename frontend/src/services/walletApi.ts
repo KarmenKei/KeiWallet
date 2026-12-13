@@ -3,7 +3,7 @@ import type { Verification } from './credentialService'
 
 export type WalletKeyStatus = { publicKey: string | null; recoveryPending: boolean }
 export type LiveRequest = { token: string; viewerToken: string; expiresAt: string }
-export type LiveChallenge = { verifierName: string; expiresAt: string; claims: string[] }
+export type LiveChallenge = { partner?: boolean; organization?: string; website?: string; verifierName: string; expiresAt: string; claims: string[] }
 export type LiveResult = { phase: 'WAITING' | 'EXPIRED' } | { phase: 'RESULT'; verification: Verification }
 
 export const walletApi = {

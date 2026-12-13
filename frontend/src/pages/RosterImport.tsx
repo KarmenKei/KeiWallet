@@ -7,6 +7,7 @@ const rowLabels = { create: 'Add', update: 'Update', unchanged: 'Unchanged' }
 export default function RosterImport({ onImported }: { onImported: (totals: ImportTotals) => void }) {
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<(ImportPreview & { csv: string }) | null>(null)
+  const [reason, setReason] = useState('Registrar roster update')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const errors = preview?.rows.filter((row) => row.error).length ?? 0
@@ -36,7 +37,7 @@ export default function RosterImport({ onImported }: { onImported: (totals: Impo
     setBusy(true)
     setError('')
     try {
-      const totals = await accountApi.commitImport(preview.csv, preview.fingerprint)
+      const totals = await accountApi.commitImport(preview.csv, preview.fingerprint, reason)
       setPreview(null)
       onImported(totals)
     } catch (error) {
@@ -85,7 +86,8 @@ export default function RosterImport({ onImported }: { onImported: (totals: Impo
             </table>
           </div>
           <div className="actions">
-            <button className="action action-primary" type="button" disabled={busy || !!errors} onClick={() => void commit()}>Apply import</button>
+            <label className="field">Reason for roster update<input value={reason} onChange={event => setReason(event.target.value)} maxLength={200} /></label>
+            <button className="action action-primary" type="button" disabled={busy || !!errors || !reason.trim()} onClick={() => void commit()}>Apply import</button>
             {errors > 0 && <p>Fix the rows in your CSV and preview it again.</p>}
           </div>
         </>

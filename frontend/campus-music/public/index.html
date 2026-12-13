@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Campus Acoustic Night · KeiMusic</title>
+  <link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script>
+</head>
+<body><div class="frame">
+  <header><strong><i aria-hidden="true">♫</i> KeiMusic</strong><nav><a href="#dates">Weekly lineup</a><button id="mine">My Tickets</button></nav></header>
+  <dialog id="collection" aria-labelledby="collection-title">
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <h2 id="collection-title">My Tickets</h2>
+    <div id="passes"></div>
+  </dialog>
+  <main>
+    <div class="poster">
+      <p class="special">Saturday special</p>
+      <h1>Campus<br><em>Acoustic Night</em></h1>
+      <p>An evening of unplugged sets from student musicians, live at Campus Hall.</p>
+    </div>
+    <div class="details" id="dates">
+      <fieldset id="show">
+        <legend>Weekly lineup</legend>
+        <div class="dates" id="dates-list" role="tablist" aria-label="Concert weeks"></div>
+      </fieldset>
+      <div id="program" role="tabpanel" tabindex="0">
+        <h2 id="theme"></h2>
+        <p id="description"></p>
+        <p id="availability" aria-live="polite"></p>
+        <dl><div><dt>Saturday</dt><dd id="program-date"></dd></div><div><dt>Showtime</dt><dd>7:00 PM</dd></div><div><dt>Venue</dt><dd>Campus Hall</dd></div></dl>
+      </div>
+      <p class="later">More Saturdays <span>TBD</span></p>
+    </div>
+    <section id="booking" aria-labelledby="heading">
+      <p class="special" id="selected-date"></p>
+      <h2 id="heading">Reserve a ticket</h2>
+      <div id="options" hidden>
+        <article><div><h3>Student admission</h3><p>Save 50% with verified enrollment.</p></div><strong>₮10,000</strong></article>
+        <button id="student">Verify with KeiWallet</button>
+        <div id="approval" hidden><a id="open" target="_blank" rel="noopener">Open KeiWallet ↗</a><img id="qr" width="144" height="144" alt="Scan to approve the verification request"></div>
+        <article><div><h3>General admission</h3><p>Open to everyone.</p></div><strong>₮20,000</strong></article>
+        <button id="general" class="secondary">Reserve general admission</button>
+      </div>
+      <div id="ticket" hidden>
+        <div class="pass-top"><span>KeiMusic Live</span><span>Admit one</span></div>
+        <div class="pass-body"><h3>Campus<br><em>Acoustic Night</em></h3>
+          <p id="ticket-theme"></p><p><strong id="ticket-date"></strong><br>7:00 PM · Campus Hall</p><p id="fare"></p></div>
+        <div class="stub"><img id="door-code" width="180" height="180" alt="Concert admission QR code">
+          <strong id="entry">Show at the door</strong><code id="reference"></code></div>
+      </div>
+      <button id="print" hidden>Print or save as PDF</button>
+      <p id="status" role="status">Checking your reservation…</p>
+      <button id="retry" hidden>Refresh ticket status</button>
+      <small>Demo event · One ticket per listener per show · No payment collected</small>
+    </section>
+  </main>
+</div></body></html>

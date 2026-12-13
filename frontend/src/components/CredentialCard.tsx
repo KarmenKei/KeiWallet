@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Credential } from '../services/credentialService'
+import { credentialNames, type Credential } from '../services/credentialService'
 
 const regions = new Intl.DisplayNames(['en'], { type: 'region' })
 
@@ -9,11 +9,12 @@ export default function CredentialCard({ credential, children }: { credential: C
   return (
     <article className="wallet-record">
       <div className="record-heading">
-        <h3>Enrollment certificate</h3>
+        <h3>{credentialNames[credential.kind]}</h3>
         <span className={'status-pill status-' + (credential.status === 'REVOKED' ? 'invalid' : credential.status === 'PENDING' ? 'expired' : credential.status.toLowerCase())}>
           {statusLabel[credential.status]}
         </span>
       </div>
+      {credential.detail && <p className="qualification">{credential.detail}</p>}
       <p className="record-issuer">
         {credential.issuerName}
         {credential.issuerCountryCode && <> · {regions.of(credential.issuerCountryCode)}</>}

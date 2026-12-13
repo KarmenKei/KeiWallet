@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Driver scanner · Campus Transit</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/jsQR.js"></script>
+  <script defer src="/driver.js"></script>
+</head>
+<body>
+  <header><strong><i aria-hidden="true">CT</i> Campus Transit</strong><span>Driver access</span></header>
+  <main class="scanner">
+    <p class="label">Boarding check</p>
+    <h1>Scan a pass</h1>
+    <p role="status" id="result">Scan the rider’s current QR or enter their manual code.</p>
+    <video muted playsinline hidden></video>
+    <button id="camera">Start camera</button>
+    <form>
+      <label for="code">Boarding code</label>
+      <input required id="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64">
+      <button>Verify ride</button>
+    </form>
+  </main>
+</body>
+</html>

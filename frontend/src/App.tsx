@@ -1,3 +1,4 @@
+import DeveloperPortal from './pages/Partners'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { accountApi, type Account } from './services/accountApi'
 import AccountPortal from './pages/AccountPortal'
@@ -17,7 +18,7 @@ function Home() {
           <div className="hero-copy">
             <p className="section-label">Academic credentials</p>
             <h1 id="hero-title">Student status,<br /><span>ready to verify.</span></h1>
-            <p className="hero-description">KeiWallet brings university enrollment certificates into a student wallet and gives recipients a place to check their validity.</p>
+            <p className="hero-description">Keep your student ID, enrollment certificate and academic awards together. Share a credential or verify enrollment for student benefits.</p>
             <div className="hero-actions">
               <a className="action action-light" href="#account">Open KeiWallet</a>
               <a className="action hero-link" href="#verify">Verify a credential</a>
@@ -46,7 +47,7 @@ function Home() {
             <article className="role-card">
               <span className="role-icon icon icon-university" aria-hidden="true" />
               <h3>University</h3>
-              <p>Manage the student roster, issue enrollment certificates, and revoke them when needed.</p>
+              <p>Manage the student roster, issue academic credentials, and revoke them when needed.</p>
             </article>
             <article className="role-card">
               <span className="role-icon icon icon-wallet" aria-hidden="true" />
@@ -113,6 +114,7 @@ export default function App() {
             <span className="wordmark-icon" aria-hidden="true">K</span> KeiWallet
           </a>
           <nav className="site-nav" aria-label="Main navigation">
+            <a href="#developers" aria-current={hash === '#developers' ? 'page' : undefined}>Developers</a>
             <a aria-current={verify ? 'page' : undefined} href="#verify">Verify</a>
             {account ? (
               <details className="header-account">
@@ -134,7 +136,7 @@ export default function App() {
         </div>
       </header>
       <main id="main" tabIndex={-1}>
-        {onAccountPage ? (
+        {hash === '#developers' ? <DeveloperPortal /> : onAccountPage ? (
           <AccountPortal key={activationCode || presentToken || 'account'} account={account} activationCode={activationCode} presentToken={presentToken}
             checking={checking} sessionError={sessionError} onSignIn={(signedIn) => {
               setSessionError('')

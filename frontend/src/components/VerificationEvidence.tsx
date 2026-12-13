@@ -29,6 +29,11 @@ export default function VerificationEvidence({ verification }: { verification: V
         </strong>
         <p>{results[result]}</p>
       </div>
+      {verification.identity && <div className="id-summary">
+        {verification.identity.photo && <img src={verification.identity.photo} alt="University portrait" />}
+        <div><strong>{credential?.studentName}</strong><p>{verification.identity.studentNumber} · {verification.identity.department}</p>
+          <p>Current university roster · Enrolled</p></div>
+      </div>}
       <dl className="proof-checks">
         {(Object.keys(labels) as Array<keyof typeof labels>).map((key) => (
           <div key={key}><dt>{labels[key]}</dt>

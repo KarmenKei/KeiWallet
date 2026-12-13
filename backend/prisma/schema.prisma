@@ -23,6 +23,7 @@ enum EnrollmentStatus {
 }
 
 model Institution {
+  partnerApplications PartnerApplication[]
   id              String           @id @default(uuid())
   slug            String           @unique
   name            String
@@ -34,6 +35,7 @@ model Institution {
 }
 
 model Account {
+  partnerReviews PartnerApplication[]
   id                 String              @id @default(uuid())
   institutionId      String
   institution        Institution         @relation(fields: [institutionId], references: [id])
@@ -50,6 +52,8 @@ model Account {
 }
 
 model StudentProfile {
+  identity          StudentIdentity?
+  activities        WalletActivity[]
   id                String              @id @default(uuid())
   institutionId     String
   institution       Institution         @relation(fields: [institutionId], references: [id])
@@ -73,8 +77,8 @@ model StudentAccessCode {
   id          String            @id @default(uuid())
   studentId   String
   student     StudentProfile    @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  createdById String
-  createdBy   Account           @relation(fields: [createdById], references: [id])
+  createdById String?
+  createdBy   Account?          @relation(fields: [createdById], references: [id])
   purpose     AccessCodePurpose
   tokenHash   String            @unique
   issuedAt    DateTime          @default(now())
@@ -95,7 +99,18 @@ model Session {
   @@index([expiresAt])
 }
 
+enum CredentialKind {
+  ENROLLMENT
+  DIPLOMA
+  ACHIEVEMENT
+  SCHOLARSHIP
+  INTERNSHIP
+  LANGUAGE
+}
+
 model Credential {
+  kind              CredentialKind @default(ENROLLMENT)
+  detail            String?
   id                String                @id
   institutionId     String
   institution       Institution           @relation(fields: [institutionId], references: [id])
@@ -129,6 +144,7 @@ model Credential {
 }
 
 model CredentialShare {
+  identity     Boolean @default(false)
   tokenHash    String     @id
   credentialId String
   credential   Credential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
@@ -140,11 +156,100 @@ model CredentialShare {
 model VerificationRequest {
   tokenHash    String      @id
   viewerHash   String      @unique
+  partnerId    String?
   verifierName String
   expiresAt    DateTime
+  disconnectedAt DateTime?
   approvedAt   DateTime?
   credentialId String?
   credential   Credential? @relation(fields: [credentialId], references: [id], onDelete: SetNull)
 
   @@index([expiresAt])
+}
+
+model RosterAudit {
+  id            String   @id @default(uuid())
+  institutionId String
+  studentNumber String
+  actor         String
+  reason        String
+  changes       Json
+  at            DateTime @default(now())
+
+  @@index([institutionId, studentNumber, at])
+}
+
+enum PartnerStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Developer {
+  id String @id @default(uuid())
+  organization String
+  email String @unique
+  passwordHash String
+  sessions DeveloperSession[]
+  applications PartnerApplication[]
+}
+
+model DeveloperSession {
+  tokenHash String @id
+  developerId String
+  developer Developer @relation(fields: [developerId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+
+  @@index([developerId])
+  @@index([expiresAt])
+}
+
+model PartnerApplication {
+  apiKey PartnerKey?
+  id String @id @default(uuid())
+  developerId String
+  developer Developer @relation(fields: [developerId], references: [id])
+  institutionId String
+  institution Institution @relation(fields: [institutionId], references: [id])
+  name String
+  website String
+  purpose String
+  status PartnerStatus @default(PENDING)
+  submittedAt DateTime @default(now())
+  reviewedAt DateTime?
+  reviewerId String?
+  reviewer Account? @relation(fields: [reviewerId], references: [id])
+  feedback String?
+
+  @@index([institutionId, status, submittedAt])
+  @@index([developerId, submittedAt])
+}
+
+model PartnerKey {
+  id            String             @id @default(uuid())
+  applicationId String             @unique
+  application   PartnerApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  digest        String             @unique
+  suffix        String
+  createdAt     DateTime           @default(now())
+}
+
+
+model StudentIdentity {
+  studentId  String         @id
+  student    StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  department String
+  photo      String?
+}
+
+model WalletActivity {
+  id            String         @id @default(uuid())
+  studentId     String
+  student       StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  source        String
+  action        String
+  outcome       String
+  createdAt     DateTime       @default(now())
+
+  @@index([studentId, createdAt])
 }

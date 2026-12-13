@@ -1,9 +1,11 @@
+import { analytics } from './analytics.js'
+import { developers, reviews } from './developers.js'
 import express from 'express'
 import { db } from './db.js'
 import { accounts } from './accounts.js'
 import { roster } from './roster.js'
 import { issuerCredentials, publicCredentials, studentCredentials } from './credentials.js'
-import { wallet, liveRequests, walletRecovery } from './walletProof.js'
+import { wallet, liveRequests, partnerRequests, walletRecovery } from './walletProof.js'
 import { RequestError } from './security.js'
 
 const app = express()
@@ -30,13 +32,18 @@ app.use('/api', (request, response, next) => {
   }
   next()
 })
+app.use('/api/admin/students/:id/identity', express.json({ limit: '160kb' }))
 app.use('/api/admin/students/import', express.json({ limit: '512kb' }))
 app.use('/api', express.json({ limit: '16kb' }))
 app.use('/api/auth', accounts)
+app.use('/api/developers', developers)
+app.use('/api/admin/partners', reviews)
+app.use('/api/admin/analytics', analytics)
 app.use('/api/admin/students', roster)
 app.use('/api/admin/credentials', issuerCredentials)
 app.use('/api/student/credentials', studentCredentials)
 app.use('/api/verify', publicCredentials)
+app.use('/api/partners', partnerRequests)
 app.use('/api/live', liveRequests)
 app.use('/api/student/wallet', wallet)
 app.use('/api/admin/wallet-recovery', walletRecovery)

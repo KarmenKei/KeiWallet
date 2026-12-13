@@ -24,6 +24,15 @@ export default function VerifyCredential({ token }: { token: string }) {
     return () => { current = false }
   }, [token])
 
+  useEffect(() => {
+    if (!result?.identity) return
+    const timeout = window.setTimeout(() => {
+      setResult(null)
+      setError('Student ID expired. Scan the current QR code.')
+    }, Math.max(0, Date.parse(result.identity.expiresAt) - Date.now()))
+    return () => window.clearTimeout(timeout)
+  }, [result])
+
   function checkLink(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const value = String(new FormData(event.currentTarget).get('link')).trim()
@@ -37,7 +46,7 @@ export default function VerifyCredential({ token }: { token: string }) {
   }
 
   return (
-    <Workspace title="Verify a credential" description="Check an enrollment certificate shared with you by a student."
+    <Workspace title="Verify a credential" description="Check an academic credential shared with you by a student."
       sidebar={(
         <nav className="workspace-menu" aria-label="Verification steps">
           <a href="#verify" aria-current={token ? undefined : 'step'}>

@@ -58,7 +58,7 @@ function completeCode(purpose, apply) {
     }
 
     const passwordHash = await hashPassword(readNewPassword(request.body?.password))
-    await db.$transaction(async (transaction) => {
+    const identity = await db.$transaction(async (transaction) => {
       const now = new Date()
       const claim = await transaction.studentAccessCode.updateMany({
         where: { id: savedCode.id, tokenHash, usedAt: null, expiresAt: { gt: now } },
@@ -68,7 +68,9 @@ function completeCode(purpose, apply) {
       const student = await transaction.studentProfile.findUnique({ where: { id: savedCode.studentId } })
       if (!student) throw invalidCode()
       await apply(transaction, student, passwordHash)
+      return { fullName: student.fullName, email: student.email }
     }, { isolationLevel: 'Serializable' })
+    if (purpose === 'ACTIVATION') return response.json(identity)
     response.sendStatus(204)
   }
 }

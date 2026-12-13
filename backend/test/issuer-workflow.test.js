@@ -82,6 +82,31 @@ test('imports a cohort, activates students, and tracks credential issuance and r
   const cookie = await login(admin.email)
   const otherCookie = await login(otherAdmin.email)
   const revokeCookie = await login(revoker.email)
+  const developer = { organization: 'Campus Transit', email: 'transit-' + suffix + '@example.test', password }
+  const developerCookie = (await call(204, 'developers/register', developer)).cookie
+  const application = { institutionId: school.id, name: 'Bus Pass', website: 'https://bus.example.test', purpose: 'Student fares' }
+  await call(401, 'developers/applications', application, cookie)
+  await call(401, 'admin/partners', undefined, developerCookie)
+  await call(204, 'developers/applications', application, developerCookie)
+  await call(409, 'developers/applications', application, developerCookie)
+  const queue = (await call(200, 'admin/partners', undefined, cookie)).data
+  assert.equal(queue.length, 1)
+  assert.equal(queue[0].developer.passwordHash, undefined)
+  assert.deepEqual((await call(200, 'admin/partners', undefined, otherCookie)).data, [])
+  const review = 'admin/partners/' + queue[0].id
+  await call(409, review, { status: 'APPROVED' }, otherCookie)
+  await call(400, review, { status: 'REJECTED' }, cookie)
+  await call(204, review, { status: 'REJECTED', feedback: 'Explain eligibility' }, cookie)
+  await call(409, review, { status: 'APPROVED' }, cookie)
+  await call(204, 'developers/applications', { ...application, purpose: 'Discount for enrolled riders' }, developerCookie)
+  const pending = (await call(200, 'admin/partners', undefined, cookie)).data[0]
+  await call(204, 'admin/partners/' + pending.id, { status: 'APPROVED' }, cookie)
+  await call(204, 'developers/logout', {}, developerCookie)
+  assert.equal((await call(200, 'developers', undefined, developerCookie)).data, null)
+  const signedIn = (await call(204, 'developers/login', developer)).cookie
+  const history = (await call(200, 'developers', undefined, signedIn)).data.applications
+  assert.equal(history[0].status, 'APPROVED')
+  assert.equal(history[1].feedback, 'Explain eligibility')
   const preview = async (csv, session = cookie) => (await call(200, 'admin/students/import/preview', { csv }, session)).data
   const commit = async (csv, fingerprint, status = 200) => (await call(
     status, 'admin/students/import/commit', { csv, fingerprint }, cookie,
@@ -128,7 +153,7 @@ test('imports a cohort, activates students, and tracks credential issuance and r
   assert.equal(replacement.to, firstEmail)
   assert.equal(new URL(replacement.link).origin, 'https://wallet.example.test')
   await activation(firstLink, 400)
-  await activation(replacement, 204)
+  await activation(replacement, 200)
   await activation(replacement, 400)
   const studentCookie = await login(firstEmail)
   await call(403, 'admin/students/import/preview', { csv }, studentCookie)
@@ -167,7 +192,7 @@ test('imports a cohort, activates students, and tracks credential issuance and r
   }, otherCookie)).data.student
   await call(404, 'admin/credentials', { studentId: first.id, issueDate, expirationDate }, otherCookie)
   const otherInvitation = (await call(201, invitePath(foreign.id), {}, otherCookie)).data
-  await activation(otherInvitation, 204)
+  await activation(otherInvitation, 200)
   const foreignCookie = await login(foreignEmail)
   const otherIssued = (await call(201, 'admin/credentials', {
     studentId: foreign.id, issueDate, expirationDate,
@@ -196,6 +221,17 @@ test('imports a cohort, activates students, and tracks credential issuance and r
   await call(503, 'admin/credentials', { studentId: foreign.id, issueDate, expirationDate }, otherCookie)
   assert.equal((await call(200, 'verify/' + otherShare.token)).data.result, 'VERIFIED')
 
+  for (const kind of ['DIPLOMA', 'ACHIEVEMENT', 'SCHOLARSHIP', 'INTERNSHIP', 'LANGUAGE']) {
+    const detail = 'Test award ' + kind
+    const body = { studentId: first.id, issueDate, expirationDate, kind, detail }
+    const award = (await call(201, 'admin/credentials', body, cookie)).data.credential
+    const link = (await call(201, 'student/credentials/' + award.id + '/share', {}, studentCookie)).data
+    const result = (await call(200, 'verify/' + link.token)).data
+    assert.equal(result.result, 'VERIFIED')
+    assert.equal(result.credential.kind, kind)
+    assert.equal(result.credential.detail, detail)
+    assert.equal(result.identity, undefined)
+  }
   const revokePath = 'admin/credentials/' + issued.id + '/revoke'
   await call(404, revokePath, {}, otherCookie)
   const revoked = (await call(200, revokePath, {}, revokeCookie)).data.credential

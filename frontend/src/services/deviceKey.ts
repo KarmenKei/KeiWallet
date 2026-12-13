@@ -1,3 +1,5 @@
+import { walletApi } from './walletApi'
+
 type DeviceKey = { publicKey: string; privateKey: CryptoKey }
 
 async function keyStore() {
@@ -44,4 +46,20 @@ export async function createDeviceKey(accountId: string) {
 export async function signWithDevice(key: DeviceKey, fields: string[]) {
   const data = new TextEncoder().encode(JSON.stringify(fields))
   return encode(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key.privateKey, data))
+}
+
+export async function registeredDevice(accountId: string) {
+  return navigator.locks.request('keiwallet-key:' + accountId, async () => {
+    const status = await walletApi.key()
+    const existing = await findDeviceKey(accountId)
+    if (status.recoveryPending) throw new Error('Your registrar is completing wallet recovery.')
+    if (status.publicKey) {
+      if (existing?.publicKey !== status.publicKey) throw new Error('Use your registered browser profile or contact the registrar for wallet recovery.')
+      return existing
+    }
+    const device = await createDeviceKey(accountId)
+    const proof = await signWithDevice(device, ['keiwallet:wallet-registration:v1', accountId, device.publicKey])
+    await walletApi.register(device.publicKey, proof)
+    return device
+  })
 }

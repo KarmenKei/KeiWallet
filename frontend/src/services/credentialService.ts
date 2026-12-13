@@ -1,6 +1,18 @@
 import { request } from './accountApi'
 
+export const credentialNames = {
+  ENROLLMENT: 'Enrollment certificate',
+  DIPLOMA: 'Graduation diploma',
+  ACHIEVEMENT: 'Academic achievement',
+  SCHOLARSHIP: 'Scholarship certificate',
+  INTERNSHIP: 'Internship completion',
+  LANGUAGE: 'Language proficiency',
+}
+export type CredentialKind = keyof typeof credentialNames
+
 export type Credential = {
+  kind: CredentialKind
+  detail: string | null
   id: string
   studentName: string
   issuerName: string
@@ -21,6 +33,7 @@ export type IssuedCredential = Credential & {
 }
 
 export type Verification = {
+  identity?: { studentNumber: string; department?: string; photo?: string; expiresAt: string }
   result: 'INVALID' | 'UNTRUSTED' | 'VERIFIED' | 'EXPIRED' | 'REVOKED' | 'PENDING' | 'REGISTRY_UNAVAILABLE'
   credential: Credential | null
   checks: {
@@ -36,7 +49,7 @@ export type Verification = {
 
 export const credentialApi = {
   issued: () => request<{ credentials: IssuedCredential[] }>('admin/credentials'),
-  issue: (input: { studentId: string; issueDate: string; expirationDate: string }) =>
+  issue: (input: { kind: CredentialKind; detail: string; studentId: string; issueDate: string; expirationDate: string }) =>
     request<{ credential: IssuedCredential }>('admin/credentials', input),
   revoke: (id: string) => request<{ credential: IssuedCredential }>('admin/credentials/' + encodeURIComponent(id) + '/revoke', {}),
   sync: (id: string) => request<{ credential: IssuedCredential }>('admin/credentials/' + encodeURIComponent(id) + '/sync', {}),

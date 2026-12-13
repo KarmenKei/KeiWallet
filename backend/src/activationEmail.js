@@ -3,7 +3,7 @@ import { RequestError } from './security.js'
 
 const smtpUrl = process.env.KEIWALLET_SMTP_URL
 const sender = process.env.KEIWALLET_SMTP_FROM
-const publicUrl = new URL(process.env.KEIWALLET_PUBLIC_URL ?? 'http://127.0.0.1:5173/')
+const publicUrl = new URL(process.env.KEIWALLET_PUBLIC_URL ?? 'http://localhost:5173/')
 if (!['http:', 'https:'].includes(publicUrl.protocol) || publicUrl.username || publicUrl.password) {
   throw new Error('KEIWALLET_PUBLIC_URL must be a frontend web address.')
 }

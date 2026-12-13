@@ -426,3 +426,57 @@ button:disabled { opacity: .56; cursor: wait; }
 .proof-checks .proof-passed { color: #166651; }
 .proof-checks .proof-failed { color: #8a2a30; }
 .roster-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.connected-apps { margin-top: 2rem; padding: 1.4rem; border: 1px solid var(--line); border-radius: .85rem; background: #f6faf9; }
+.connected-apps h3 { color: #174d43; margin-bottom: .85rem; }
+.connected-apps p { color: var(--muted); margin: .35rem 0 .8rem; }
+
+.partner-form, .partner-card, .partner-card form { display: grid; gap: 1rem; }
+.partner-card, .partner-line, .workspace-intro { overflow-wrap: anywhere; }
+.partner-card { padding: 1.25rem 0; border-top: 1px solid var(--line); margin-top: 1.2rem; gap: .5rem; }
+.partner-card p, .partner-card small { color: var(--muted); margin: 0; }
+.partner-card .partner-purpose { color: inherit; white-space: pre-wrap; padding: .8rem; background: #f2f6fa; border-radius: .6rem; }
+.partner-line, .partner-filters { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin-bottom: .7rem; }
+.partner-line { justify-content: space-between; }
+.partner-line h2, .partner-line h3 { margin: 0; }
+.partner-status, .partner-filters button { font-size: .85rem; padding: .4rem .8rem; border-radius: 2rem; font-weight: 650; background: #fff0d2; color: #815115; }
+.partner-status.APPROVED { background: #dcf5e9; color: #16563e; }
+.partner-status.REJECTED { background: #ffe5df; color: #892c26; }
+.partner-filters { margin-top: 1.2rem; }
+.partner-filters button { background: #eff4fa; color: var(--primary); border: 0; cursor: pointer; }
+.partner-filters button[aria-pressed=true] { background: var(--primary); color: white; }
+.partner-form textarea { font: inherit; font-weight: 400; padding: .8rem; width: 100%; resize: vertical; border: 1px solid #a5b8cc; border-radius: .5rem; }
+@media (max-width: 560px) {
+  .masthead-content { flex-wrap: wrap; gap: .6rem; padding-block: .75rem; }
+  .site-nav { width: 100%; justify-content: space-between; }
+}
+.partner-key { padding: 1rem; border-radius: .75rem; border: 1px solid var(--line); display: grid; gap: .8rem; min-width: 0; }
+.partner-key h4, .partner-key .actions { margin: 0; }
+.partner-key summary { color: var(--primary); cursor: pointer; font-weight: 650; }
+.partner-key details p, .partner-key li { margin-top: .55rem; }
+.partner-key input { font-family: monospace; }
+
+.student-id { background: linear-gradient(120deg, #103848, #14665e); color: white; border-radius: 1.15rem; padding: clamp(1rem, 4vw, 2rem); margin-bottom: 1rem; overflow-wrap: anywhere; }
+.student-id .partner-line { border-bottom: 1px solid #ffffff38; padding-bottom: .85rem; }
+.student-id .partner-line span { font-size: .75rem; font-weight: 700; letter-spacing: .08em; color: #c7f7d8; }
+.id-summary { display: flex; align-items: center; gap: 1.1rem; margin-block: 1.25rem; }
+.id-summary img, .monogram { width: 5.8rem; aspect-ratio: 4/5; flex: none; object-fit: cover; border-radius: .7rem; }
+.monogram { display: grid; place-items: center; font-weight: 700; font-size: 1.8rem; background: #ffffff24; }
+.student-id h3 { color: white; font-size: 1.4rem; }
+.id-qr { display: grid; justify-items: center; gap: .5rem; margin-top: 1rem; }
+.id-qr img { width: min(100%, 240px); border-radius: .75rem; }
+.id-qr a { color: white; text-decoration: underline; }
+.student-id + p { margin-bottom: 1rem; }
+.id-edit { max-width: 100%; }
+.id-edit summary { color: var(--primary); cursor: pointer; font-weight: 650; }
+.id-edit form { margin: 1rem 0; max-width: 19rem; }
+.activity-list { list-style: none; padding: 0; }
+.activity-list li, .metric-bar { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; justify-content: space-between; border-top: 1px solid var(--line); padding: .9rem 0; overflow-wrap: anywhere; }
+.activity-list time, .activity-list p, .metrics dt { color: var(--muted); font-size: .88rem; }
+.metrics { display: grid; gap: .7rem; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); margin-block: 1.25rem; }
+.metrics div { background: var(--wash); padding: .9rem; border-radius: .7rem; }
+.metrics dd { margin: .35rem 0 0; font-size: 1.65rem; font-weight: 750; color: var(--primary); }
+.metrics + p { margin-bottom: 1.4rem; }
+.metric-bar meter { margin-left: auto; }
+.qualification { font-weight: 650; overflow-wrap: anywhere; }
+#issue-form > .field { margin-bottom: .8rem; }
