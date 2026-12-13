@@ -55,3 +55,17 @@ aside:has(#boarding:not([hidden])) br { display: none }
 @media(max-width:760px) {
   main:has(#boarding:not([hidden])) aside { grid-row: 1 }
 }
+main { max-width: 1280px; padding-block: clamp(36px,6vw,88px) }
+section .label,dl div:last-child { color: var(--sea) }
+section h1,.scanner h1 { font-family: var(--display); font-weight: 500; letter-spacing: -.055em }
+header span, small, .intro,#status { color: var(--quiet) }
+main button, #open { background: var(--deep); border-radius: 32px; font-family: var(--face) }
+main button:hover,#open:hover { background: var(--sea) }
+aside { background: linear-gradient(125deg,#193d96,#245ac1); box-shadow: 0 20px 45px #1c437e27; border-radius: 24px }
+.scanner { margin: 4vw auto; background: white; padding: clamp(20px,4vw,44px); width: min(92%,600px); border-radius: 24px; border: 1px solid var(--edge); box-shadow: var(--shadow) }
+#result:not(.accepted):not(.declined) { background: var(--paper) }
+@media(max-width: 560px) {
+  .kw-header nav > a { font-size: 13px }
+  main { max-width: 510px }
+  .scanner input { min-width: 0 }
+}

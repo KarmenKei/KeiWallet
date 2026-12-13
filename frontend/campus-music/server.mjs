@@ -78,7 +78,10 @@ async function partner(path, body) {
   if (!response.ok) throw new Error('Partner API returned ' + response.status)
   return response.json()
 }
-const files = { '/door': ['door.html','text/html'], '/door.js': ['door.js','text/javascript'], '/shows.js': ['shows.js','text/javascript'], '/acoustic.jpg': ['acoustic.jpg','image/jpeg'], '/': ['index.html','text/html'], '/app.js': ['app.js','text/javascript'], '/style.css': ['style.css','text/css'] }
+const files = {
+  '/jsQR.js': ['../../node_modules/jsqr/dist/jsQR.js', 'text/javascript'],
+  '/qr-camera.js': ['../../public/qr-camera.js', 'text/javascript'],
+  '/suite.css': ['../../public/suite.css','text/css'], '/door': ['door.html','text/html'], '/door.js': ['door.js','text/javascript'], '/shows.js': ['shows.js','text/javascript'], '/acoustic.jpg': ['acoustic.jpg','image/jpeg'], '/': ['index.html','text/html'], '/app.js': ['app.js','text/javascript'], '/style.css': ['style.css','text/css'] }
 const server = http.createServer(async (req, res) => {
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Referrer-Policy','no-referrer')
@@ -181,7 +184,9 @@ const server = http.createServer(async (req, res) => {
     status.lastConfirmedAt = confirmedAt
     if (status.state === 'WAITING') {
       status.link = user.link
-      status.qr = await QRCode.toDataURL(user.link, { width: 192 })
+      const phone = process.env.KEIWALLET_PHONE_URL
+      const qrLink = phone ? new URL('/' + new URL(user.link).hash, phone).href : user.link
+      status.qr = await QRCode.toDataURL(qrLink, { width: 240 })
     }
     res.end(JSON.stringify(status))
   } catch (error) {

@@ -1,3 +1,4 @@
+import { qrLink } from '../services/credentialService'
 import { useEffect, useState, type FormEvent } from 'react'
 import QRCode from 'qrcode'
 import VerificationEvidence from '../components/VerificationEvidence'
@@ -40,7 +41,7 @@ export default function RequestVerification() {
       const request = await walletApi.createRequest(verifierName)
       const url = new URL('#present/' + request.token, window.location.href).href
       setResult(null)
-      setLive({ ...request, url, qr: await QRCode.toDataURL(url, { width: 256, margin: 2, errorCorrectionLevel: 'M' }) })
+      setLive({ ...request, url, qr: await QRCode.toDataURL(qrLink(url), { width: 256, margin: 2, errorCorrectionLevel: 'M' }) })
     } catch (error) { setError((error as Error).message) }
     finally { setPending(false) }
   }

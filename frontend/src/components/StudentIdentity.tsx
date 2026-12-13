@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import QRCode from 'qrcode'
 import { request, type Account } from '../services/accountApi'
-import { verifyLink, type Credential } from '../services/credentialService'
+import { qrLink, verifyLink, type Credential } from '../services/credentialService'
 import { registeredDevice, signWithDevice } from '../services/deviceKey'
 
 type Profile = {
@@ -79,7 +79,7 @@ export default function StudentIdentity({ account }: { account: Account }) {
         const proof = await signWithDevice(device, ['keiwallet:student-id:v1', id, String(timestamp)])
         const result = await request<{ token: string; expiresAt: string }>('student/credentials/' + id + '/share', { identity: true, proof, timestamp })
         const url = verifyLink(result.token)
-        const qr = await QRCode.toDataURL(url, { width: 240, margin: 4 })
+        const qr = await QRCode.toDataURL(qrLink(url), { width: 240, margin: 4 })
         if (!current) return
         const expires = Date.parse(result.expiresAt)
         setCode({ qr, url, expires })

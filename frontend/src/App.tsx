@@ -10,27 +10,31 @@ function listen(callback: () => void) {
   return () => window.removeEventListener('hashchange', callback)
 }
 
+function partnerUrl(local: number, mobile: number) {
+  return location.protocol === 'https:' ? 'https://' + location.hostname + ':' + mobile : 'http://127.0.0.1:' + local
+}
+
 function Home() {
   return (
     <>
       <section className="hero" aria-labelledby="hero-title">
         <div className="site-width hero-content">
           <div className="hero-copy">
-            <p className="section-label">Academic credentials</p>
-            <h1 id="hero-title">Student status,<br /><span>ready to verify.</span></h1>
-            <p className="hero-description">Keep your student ID, enrollment certificate and academic awards together. Share a credential or verify enrollment for student benefits.</p>
+            <p className="section-label">University credentials</p>
+            <h1 id="hero-title">Your academic<br /><span>identity.</span></h1>
+            <p className="hero-description">Carry your student ID and university credentials in one place. Choose what to share when you apply for student benefits.</p>
             <div className="hero-actions">
-              <a className="action action-light" href="#account">Open KeiWallet</a>
+              <a className="action action-light" href="#account">Open my wallet →</a>
               <a className="action hero-link" href="#verify">Verify a credential</a>
             </div>
           </div>
           <div className="hero-sample">
             <div className="sample-card">
               <div className="sample-top">
-                <span className="sample-emblem icon icon-university" aria-hidden="true" />
+                <span className="sample-emblem icon icon-check" aria-hidden="true" />
                 <span className="sample-label">Sample credential</span>
               </div>
-              <p className="sample-issuer">University records</p>
+              <p className="sample-issuer">KeiWallet University</p>
               <h2>Enrollment<br />certificate</h2>
               <div className="sample-bottom">
                 <div><span>Student</span><strong>Ariun Bat</strong></div>
@@ -42,23 +46,23 @@ function Home() {
       </section>
       <section className="wrapper workflow" aria-labelledby="workflow-title">
         <div className="site-width">
-          <h2 id="workflow-title">From university to verifier</h2>
+          <h2 id="workflow-title">Use your student status</h2>
           <div className="role-grid">
-            <article className="role-card">
-              <span className="role-icon icon icon-university" aria-hidden="true" />
-              <h3>University</h3>
-              <p>Manage the student roster, issue academic credentials, and revoke them when needed.</p>
-            </article>
-            <article className="role-card">
-              <span className="role-icon icon icon-wallet" aria-hidden="true" />
-              <h3>Student</h3>
-              <p>Open your wallet to view your certificates and create a verification link.</p>
-            </article>
-            <article className="role-card">
-              <span className="role-icon icon icon-verify" aria-hidden="true" />
-              <h3>Verifier</h3>
-              <p>Open a shared link to check a certificate’s signature, expiration, and revocation status.</p>
-            </article>
+            <a className="role-card music" href={partnerUrl(4200, 8444)}>
+              <span className="benefit-mark" aria-hidden="true">♫</span>
+              <h3>KeiMusic ↗</h3>
+              <p>Reserve a seat at Campus Acoustic Night for ₮10,000 with verified enrollment.</p>
+            </a>
+            <a className="role-card transit" href={partnerUrl(4300, 8445)}>
+              <span className="benefit-mark" aria-hidden="true">CT</span>
+              <h3>Campus Transit ↗</h3>
+              <p>Activate a 30-day bus pass at half price and show your boarding QR on each ride.</p>
+            </a>
+            <a className="role-card" href="#request">
+              <span className="benefit-mark icon icon-verify" aria-hidden="true" />
+              <h3>Live verification →</h3>
+              <p>Request a credential from a student and check the university’s signature and registry record.</p>
+            </a>
           </div>
         </div>
       </section>
@@ -109,9 +113,9 @@ export default function App() {
         document.getElementById('main')?.focus()
       }}>Skip to content</a>
       <header id="header" className="masthead">
-        <div className="site-width masthead-content">
-          <a className="wordmark" href="#home">
-            <span className="wordmark-icon" aria-hidden="true">K</span> KeiWallet
+        <div className="kw-header">
+          <a className="kw-brand" href="#home">
+            <span className="kw-mark" aria-hidden="true">K</span> KeiWallet
           </a>
           <nav className="site-nav" aria-label="Main navigation">
             <a href="#developers" aria-current={hash === '#developers' ? 'page' : undefined}>Developers</a>

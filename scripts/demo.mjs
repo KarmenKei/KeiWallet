@@ -10,10 +10,15 @@ import { setTimeout as delay } from 'node:timers/promises'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const children = new Set()
+const mobileMode = process.argv.includes('--mobile')
+let dashboard
+let mobile
 let stopping = false
 function stop(code) {
   if (stopping) return
   stopping = true
+  mobile?.close()
+  dashboard?.close()
   for (const child of children) child.kill('SIGTERM')
   process.exitCode = code
 }
@@ -59,6 +64,9 @@ try {
     env.CAMPUS_MUSIC_PARTNER_KEY = randomBytes(32).toString('hex')
     await appendFile(envPath, '\nCAMPUS_MUSIC_PARTNER_KEY=' + env.CAMPUS_MUSIC_PARTNER_KEY + '\n')
   }
+  const { mobileAddress, startMobile } = await import('./mobile.mjs')
+  const phoneWallet = mobileMode ? mobileAddress() : ''
+  env.KEIWALLET_HEALTH_KEY = randomBytes(32).toString('hex')
   const api = 'http://127.0.0.1:' + (env.PORT || 4000)
   const music = 'http://127.0.0.1:' + (env.CAMPUS_MUSIC_PORT || 4200)
   env.KEIWALLET_API_URL = api
@@ -66,8 +74,13 @@ try {
   env.KEIWALLET_CHAIN_MODE = 'on'
   env.KEIWALLET_CHAIN_RPC = 'http://127.0.0.1:' + (env.KEIWALLET_CHAIN_PORT || 8545)
   for (const dir of ['backend','frontend','blockchain']) {
-    if (!existsSync(resolve(root, dir, 'node_modules'))) await run(dir, 'npm', ['ci'], process.env)
+    if (!existsSync(resolve(root, dir, 'node_modules')) || (dir === 'frontend' && !existsSync(resolve(root, dir, 'node_modules/jsqr')))) await run(dir, 'npm', ['ci'], process.env)
   }
+  if (mobileMode) await run('frontend', 'npm', ['run', 'build'], process.env)
+  const { startDashboard } = await import('./dashboard.mjs')
+  const transit = existsSync(resolve(root, 'partners/campus-transit/.env')) ? 'http://127.0.0.1:4300' : null
+  const services = { api, music, transit }
+  dashboard = await startDashboard(services, env.KEIWALLET_HEALTH_KEY, () => mobile)
   for (const task of ['db:generate','db:migrate','db:bootstrap']) await run('backend','npm',['run',task],env)
   if (!existsSync(resolve(root,'blockchain/artifacts/contracts/CredentialRegistry.sol/CredentialRegistry.json'))) {
     await run('blockchain','npm',['run','compile'],process.env)
@@ -88,11 +101,11 @@ try {
   await run('backend',process.execPath,['src/syncRoster.js'],rosterEnv)
   start('backend',process.execPath,['src/syncRoster.js','--watch'],rosterEnv,true)
   await serve('frontend',['node_modules/vite/bin/vite.js','--host','localhost','--port','5173','--strictPort'],
-    { ...process.env, KEIWALLET_API_URL: api },async () => {
+    { ...process.env, VITE_PHONE_WALLET: phoneWallet, KEIWALLET_API_URL: api },async () => {
       const res = await get('http://localhost:5173/api/auth/session')
       return res.status === 401 && (await res.json()).error === 'Sign in to continue.'
     })
-  await serve('frontend',['campus-music/server.mjs'],env,async () => {
+  await serve('frontend',['campus-music/server.mjs'],{ ...env, KEIWALLET_PHONE_URL: phoneWallet },async () => {
     const res = await get(music + '/ready')
     return res.ok && (await res.json()).ready
   })
@@ -113,6 +126,8 @@ try {
   } else {
     console.log('To configure Campus Transit, run npm run transit:setup while the demo is running, then restart.')
   }
+  if (mobileMode) mobile = await startMobile(services)
+  console.log('Health and phone pairing   http://127.0.0.1:4400')
   console.log('\nKeiMusic   ' + music + '\nKeiWallet      http://localhost:5173\nKeep this terminal open. Press Ctrl+C to stop services started here.')
 } catch (error) {
   console.error(error.message)

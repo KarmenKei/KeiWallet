@@ -1,6 +1,7 @@
 import { analytics } from './analytics.js'
 import { developers, reviews } from './developers.js'
 import express from 'express'
+import { checkedRegistry, registryEnabled } from './registry.js'
 import { db } from './db.js'
 import { accounts } from './accounts.js'
 import { roster } from './roster.js'
@@ -35,6 +36,13 @@ app.use('/api', (request, response, next) => {
 app.use('/api/admin/students/:id/identity', express.json({ limit: '160kb' }))
 app.use('/api/admin/students/import', express.json({ limit: '512kb' }))
 app.use('/api', express.json({ limit: '16kb' }))
+app.get('/api/demo-health', async (req, res) => {
+  if (!process.env.KEIWALLET_HEALTH_KEY || req.get('authorization') !== 'Bearer ' + process.env.KEIWALLET_HEALTH_KEY) {
+    return res.sendStatus(404)
+  }
+  const [database, registry] = await Promise.allSettled([db.$queryRaw`SELECT 1`, checkedRegistry()])
+  res.json({ database: database.status === 'fulfilled', registry: registryEnabled && registry.status === 'fulfilled' })
+})
 app.use('/api/auth', accounts)
 app.use('/api/developers', developers)
 app.use('/api/admin/partners', reviews)

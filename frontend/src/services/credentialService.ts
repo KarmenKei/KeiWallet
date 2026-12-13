@@ -60,3 +60,8 @@ export const credentialApi = {
 
 export const verifyLink = (token: string) =>
   new URL('#verify/' + encodeURIComponent(token), window.location.href).href
+
+export function qrLink(url: string) {
+  const phone = import.meta.env.VITE_PHONE_WALLET
+  return phone ? new URL('/' + new URL(url).hash, phone).href : url
+}

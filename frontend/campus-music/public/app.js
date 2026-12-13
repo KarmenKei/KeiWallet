@@ -151,7 +151,7 @@ async function update(path = '/plan') {
       eligible ? 'Enrollment confirmed ' + new Date(status.lastConfirmedAt).toLocaleString() + '. Student pricing is checked again when you reserve.' :
       status.reason || ''
     if (waiting) {
-      get('open').href = status.link
+      get('open').href = walletLink(status.link)
       get('qr').src = status.qr
       timer = setTimeout(() => update(), 2500)
     }
@@ -192,3 +192,10 @@ async function refreshSeats() {
 }
 setInterval(refreshSeats, 15000)
 document.addEventListener('visibilitychange', refreshSeats)
+
+function walletLink(link) {
+  if (location.protocol !== 'https:') return link
+  return 'https://' + location.hostname + ':8443/' + new URL(link).hash
+}
+
+if (location.protocol === 'https:') document.getElementById('wallet-home').href = 'https://' + location.hostname + ':8443/'

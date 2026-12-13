@@ -38,7 +38,7 @@ function render(data, elapsed) {
   get('expiry').textContent = active ? new Date(data.expiresAt).toLocaleString() : '30 days'
   get('ref').textContent = active ? 'Pass · ' + data.pass : 'Campus Transit · Student edition'
   open.hidden = !waiting
-  if (waiting) open.href = data.approvalUrl
+  if (waiting) open.href = walletLink(data.approvalUrl)
   else open.removeAttribute('href')
   action.hidden = waiting
   next = '/verify'
@@ -88,3 +88,10 @@ async function refresh(path = '/pass') {
 action.onclick = () => refresh(next)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() })
 refresh()
+
+function walletLink(link) {
+  if (location.protocol !== 'https:') return link
+  return 'https://' + location.hostname + ':8443/' + new URL(link).hash
+}
+
+if (location.protocol === 'https:') document.getElementById('wallet-home').href = 'https://' + location.hostname + ':8443/'

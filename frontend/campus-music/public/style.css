@@ -101,3 +101,23 @@ dialog form button { float: right; width: 36px; padding: 0; color: inherit; back
 .door [role=status]:empty { display: none }
 .door [role=status].accepted { color: #154d44; background: #d9efe4 }
 @media(max-width: 540px) { nav a { display: none } #mine { font-size: 14px } }
+body { padding: 0 0 5vw }
+.frame { width: min(92%,1160px); margin: clamp(20px,3vw,42px) auto 0; border: 1px solid var(--edge); box-shadow: var(--shadow); border-radius: 24px }
+#booking { background: var(--deep) }
+.stub::before,.stub::after { background: var(--deep) }
+#booking article { border-color: #ffffff38 }
+#booking article p,#status,#booking small { color: #d3e8e0 }
+#booking .secondary,#retry { border-color: #a1bdb4 }
+#mine,button,#open { font-family: var(--face); border-radius: 12px }
+h1,h2,.pass-body h3,legend { font-family: var(--display) }
+#booking, .details, .door, dialog { border-radius: 20px; box-shadow: var(--shadow) }
+.door { width: 92% }
+@media(max-width: 650px) {
+  .kw-header nav a[href="#dates"] { display: none }
+  .frame { width: 94% }
+  .poster { padding-bottom: 54px }
+  h1 { font-size: clamp(40px,10vw,60px) }
+}
+@media print { .frame { border: 0; box-shadow: none } }
+.door video { width: 100%; max-height: 38vh; object-fit: contain; background: #102f2e; border-radius: 16px; }
+.door [role=status].notice { background: #eef3f3; color: #213f42 }

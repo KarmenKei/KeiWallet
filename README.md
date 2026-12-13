@@ -12,6 +12,20 @@ Open [KeiMusic](http://127.0.0.1:4200) or [your wallet](http://localhost:5173/#a
 
 KeiMusic checks enrollment when offering student pricing and checks again when the student reserves. A confirmed ticket keeps its booked price.
 
+## Health dashboard and phone testing
+
+Open [System health](http://127.0.0.1:4400) on the Mac. It checks the wallet, account API, PostgreSQL, the local credential registry and both partner connections every 15 seconds. Transit shows as unconfigured until you run `npm run transit:setup` and restart the demo.
+
+1. Stop the regular demo with Ctrl+C. On a trusted private Wi-Fi network, run `npm run demo:mobile` from the project root. This requires OpenSSL and builds the mobile wallet. Restart after changing the wallet source or switching networks. To choose an interface, prefix the command with `KEIWALLET_LAN_IP=<Mac Wi-Fi IPv4 address>`.
+2. Connect the phone to the same network. Transfer only `.mobile-demo/KeiWallet-test.crt` directly from the Mac. Check the dashboard fingerprint against the certificate, then install and trust that temporary test CA on your test device. Keep the server key private. If the browser displays a certificate warning, check the fingerprint and IP before continuing.
+3. On the Mac dashboard select **Driver scanner → Show private QR**. Use the phone camera to open the link in your browser. Choose **Start camera** and allow camera access. Scan the rotating code from an active [Campus Transit](http://127.0.0.1:4300) pass on the Mac. Expect boarding approval. A reused code should fail and a fresh code should work.
+4. For a concert, select **Concert door** on the dashboard and scan the new pairing QR. Choose the correct week, scan a ticket from **KeiMusic → My Tickets**, then press **Admit once**. Only use a demo ticket you intend to consume. A second admission should fail.
+5. Stop the demo with Ctrl+C and remove the temporary certificate from the phone after testing. The pairing QR hides after a minute but remains valid until restart. Keep staff codes private. Pair again after restarting and replace the certificate if the fingerprint changes.
+
+The HTTPS ports are 8443 for KeiWallet, 8444 for KeiMusic and 8445 for Transit. The dashboard stays on the Mac. The phone has separate browser storage. Keep signing with your existing wallet on the Mac when testing staff scanners. To test a student on the phone, pair first and use a separate demo account with its wallet key set up in that browser.
+
+With Transit configured and mobile mode running, run `npm run test:mobile` in a second terminal. It checks the six services, decodes the five pairing QRs, validates HTTPS and tests rejection of invalid pairing and admission requests. Camera permission and real scanning still need a device.
+
 ## Run locally
 
 Use Node.js 22.13 or later and a running local PostgreSQL server. Create a PostgreSQL database once, for example with `createdb keiwallet`. Start the account and credential server from the project directory.

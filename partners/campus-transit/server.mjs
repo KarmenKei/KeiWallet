@@ -114,6 +114,8 @@ async function passState(user, action) {
 }
 
 const assets = new Map([
+  ['/qr-camera.js', ['../../frontend/public/qr-camera.js', 'text/javascript']],
+  ['/suite.css', ['../../frontend/public/suite.css', 'text/css']],
   ['/', ['public/index.html', 'text/html']],
   ['/app.js', ['public/app.js', 'text/javascript']],
   ['/style.css', ['public/style.css', 'text/css']],
