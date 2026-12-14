@@ -1,0 +1,78 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KeiWallet · Test walkthrough</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.52 -apple-system,BlinkMacSystemFont,Arial,sans-serif;background:#f2f6f7;color:#162a3c;margin:auto;max-width:850px;padding:24px}h1{letter-spacing:-1.2px;font-size:34px;line-height:1.1}h2{font-size:21px;margin:0 0 12px}a{color:#005b66;font-weight:650}section,header{background:white;border:1px solid #d2dee5;border-radius:15px;padding:22px;margin:16px 0}header{background:#102e43;color:white;position:sticky;top:6px;z-index:2;padding:14px 20px;display:flex;align-items:center;gap:12px}progress{width:40%;flex:1;accent-color:#4cdeb0}button{border:0;background:#daf7ee;padding:7px 10px;border-radius:6px;color:#103f40;cursor:pointer}label{display:flex;gap:14px;padding:12px 0;border-top:1px solid #e4ebef;cursor:pointer}input{flex:0 0 19px;height:19px;accent-color:#006655}input:checked+span{color:#47726b}strong{color:#056252}nav{display:flex;gap:12px;flex-wrap:wrap}code{overflow-wrap:anywhere;font-size:14px}small{color:#43596a} @media print{header{position:static}button{display:none}label{break-inside:avoid}section{border:0;padding:0}h2{break-after:avoid}}
+</style>
+<main><small>KEIWALLET &nbsp; / &nbsp; LOCAL DEMO &nbsp; / &nbsp; b652f27</small><h1>Test the student journey</h1>
+<p>Use fictional data. Tick a row only after observing its expected result. Progress stays in this browser when local storage is available. No credentials are requested or saved by this guide.</p>
+<nav id="links"></nav><header><b id="count"></b><progress></progress><button id="reset">Clear ticks</button></header>
+<div id="tests"></div>
+<p>For a record, print this page to PDF. Record the date, device, role, action, expected result and observed result for failures. Keep private keys, pairing links, invitations and student codes out of reports.</p></main>
+<script>
+const wallet='http://localhost:5173/', local='http://127.0.0.1:'
+for(const [title,url] of Object.entries({Health:local+4400,Home:wallet,Account:wallet+'#account',Verify:wallet+'#verify',Request:wallet+'#request',Developers:wallet+'#developers',KeiMusic:local+4200,Transit:local+4300})){
+const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=title;document.querySelector('nav').append(a)}
+const sections=[
+['01 · Start and separate sessions',
+'Open Health. Check wallet, account API, database, registry and both partners. If stopped, run <code>npm run demo</code> in the project root. Leave the terminal open. Never start two demos at once.',
+'Use a regular Mac browser profile for the student, another for the university, and a private window for the public verifier. Open links in the intended profile. Keep the student on <code>http://localhost:5173</code> because the wallet key belongs to that browser and origin.',
+'Open Home and follow Account, Verify and Developers. Each opens its corresponding page. A signed-out Account displays sign-in, activation and password recovery.'],
+['02 · University and activation',
+'Staff profile → Account. Use KEIWALLET_ADMIN_EMAIL and KEIWALLET_ADMIN_PASSWORD from <code>backend/.env</code>. Expect Staff workspace and the university name.',
+'Students → Find students. Search for Ariun. Expand the row to see account status, enrollment and wallet key. Keep an existing wallet intact. For a full first-run test choose <b>+ Add student</b> and use a unique fictional name, number and email such as test01@example.test.',
+'Students → Awaiting activation → expand the new student → Preview activation email. Copy the latest one-time link into the student profile. Set a password of at least 15 characters. Check the confirmed name and prefilled email. Sign in. If already active, use the existing password.',
+'Staff → Students → Edit student ID. Set a department and optionally a fictional portrait. Save ID and reopen the row to confirm the change.'],
+['03 · Bind the wallet and issue a certificate',
+'Student → Credentials → Register wallet key. If already bound in this profile, keep the existing key. Confirm the staff roster shows Wallet key registered after refresh.',
+'Staff → Issue certificate. Choose enrollment, the same enrolled student, today and a future expiration date. Confirm the key is ready before issuing. Skip duplicate issuance if a valid bound certificate already exists.',
+'Issued certificates → search for the student → Issuance history. Check the issuer, dates, status and transaction hash. If pending, check Health before retrying the registry update.',
+'Explorer → Latest blocks. Look up the issuance transaction hash. Match the registry entry to the credential. Refresh Credentials in the student profile and find the same certificate.',
+'Optional academic test. Issue a separate achievement to a demo student and check its title in Credentials. Only enrollment proof should qualify for partner pricing.'],
+['04 · Three ways to verify',
+'Credentials → Create verification link → Copy link. In the private window paste into Verify → Verify credential. Expect VERIFIED. Submit a malformed link separately and check that it fails.',
+'Private window → Request → enter a fictional employer → Create QR request. Copy Student request link to the student profile. Review the claims and choose Approve and share within five minutes. Check the original verifier window for successful checks. Reopening the request must not allow a second approval.',
+'Student ID → Show rotating QR → Check ID. Confirm the student details. Copy one specific ID link, wait more than 30 seconds, then reopen that old link. It should expire while a fresh code works.',
+'Student → History. Check that recent verification or approval activity appears.'],
+['05 · Developer and administrator approval',
+'Developers → Register organization. Use a unique fictional work email, organization and a 15–128 character password. Developer access has its own sign-in.',
+'Register an app → select the same university → enter Demo Library, https://example.org and “Confirm active enrollment for library discounts.” Submit for review. Confirm the application is pending and no API key is available.',
+'University admin → Partners → Refresh. Find Demo Library. For a review test choose Reject registration, enter a reason and Submit decision. Developer → My applications → Refresh → Revise and resubmit. Verify the feedback and submit the corrected purpose.',
+'Admin → Partners → Approve registration → Submit decision. Developer → My applications → Refresh → Generate API key. Save the one-time secret privately. Do not change the configured Transit or KeiMusic keys.',
+'Optional API check. Follow README.md → Partner enrollment API on a local server. Use the test key for GET /api/partners/ready and POST /api/partners/requests. Open approvalUrl in the student profile. POST /api/partners/status with the same viewerToken before and after approval. Expect WAITING then STUDENT. Keep viewerToken server-side.',
+'Optional key lifecycle. Only on Demo Library, rotate the test key. The old key should fail and the new one should work. Revoking the new key ends that app’s grants. Developer sign out and sign in again to verify the application persists.'],
+['06 · KeiMusic tickets',
+'Student profile → KeiMusic. Switch between all four Saturday dates. Confirm the description, seats and selected date change. Pick an available show you have not booked.',
+'Verify with KeiWallet → Open KeiWallet → Approve and share. Return to KeiMusic. Confirm ₮10,000 student pricing versus ₮20,000 general admission. If already connected, proceed directly.',
+'Reserve one student ticket. Open My Tickets. Check date, reference and QR. Refresh and confirm the same booking persists. Save the admission test for section 08.'],
+['07 · Campus Transit',
+'Student profile → Transit → Verify with KeiWallet. Approve in the wallet. Activate the ₮15,000 demo student pass. If already active use Refresh pass for boarding.',
+'Check the expiry date and observe the QR change after 30 seconds. Refresh the pass and confirm the expiry date stays fixed.',
+'Student → Connected apps. Confirm KeiMusic and Transit appear after both approvals. Check History for recent activity.'],
+['08 · Scanners — choose phone or Mac',
+'Phone route. If Health has no pairing controls, stop the running demo with Control+C, then run <code>npm run demo:mobile</code>. Use the same trusted Wi-Fi. Confirm the trusted test certificate still matches the dashboard fingerprint. Reload the partner pages. Keep the wallet on the Mac. Do not continue through certificate warnings.',
+'Phone route. Health on Mac → Driver scanner → Show private QR. Open it using the iPhone camera, allow browser camera access and tap Start camera. For tickets repeat pairing with Concert door. Pairing links change on restart. Keep them private.',
+'Mac route. Instead of pairing, open the private URL in <code>partners/campus-transit/.env.driver-link</code> and paste the pass Manual code into the driver page. For tickets use the URL in <code>backend/.demo-outbox/keimusic-door.txt</code> and the ticket reference. Use the current demo’s links.',
+'Driver test. Scan a current boarding QR or use Verify ride. Expect approval. Retry the identical code before rotation, expecting rejection. Refresh the pass for a fresh code and expect approval again.',
+'Concert test. Select the correct Saturday. Scan or paste a disposable ticket reference, check details, then press Admit once. This consumes the ticket. Retry the same reference and expect rejection. Refresh My Tickets and check the used status.',
+'Optional phone checks. While mobile mode runs, execute <code>npm run test:mobile</code> in another terminal. This checks pairing and HTTPS. Record real camera results separately. Remove the test certificate after finishing mobile testing.'],
+['09 · Administration and role boundaries',
+'Students → Import CSV. Download the template. Preview fictional rows including a bad email. Check the row error, correct it and preview again. Only apply unique disposable rows. Reimport unchanged rows and confirm no duplicates.',
+'Select disposable enrolled records for bulk enrollment issuance. Open Jobs. Check processed, failed and pending counts. Compare Issued certificates with the job outcome. Never bulk revoke real records.',
+'Analytics. Check credential totals and verification activity after the tests. Compare with History and Explorer. Counts include repeated checks.',
+'Staff. Create test accounts with separate passwords. Sign in as each in a separate profile. Registrar sees Students, Issue certificate, Issued certificates, Jobs and Explorer. Support sees Students. Auditor sees Analytics, Explorer and read-only Jobs. Confirm no admin controls appear.',
+'Optional platform operator. Only a SYSTEM account sees Universities. With an existing operator account open Universities and inspect institutions. For a new local operator see README.md → Staff workspace and blockchain explorer. Use fictional institutions only.'],
+['10 · Negative tests and recovery — disposable data only',
+'Connected apps → disconnect Campus Transit. Refresh the pass. Expect a pause on the next check. Verify KeiMusic stays connected. Reapprove Transit and confirm the original pass end date.',
+'Disconnect KeiMusic. Check My Tickets still shows previous bookings. A new student-price reservation requires fresh approval.',
+'Password reset. Staff → Students → expand a disposable active account → Create reset code. Account → Forgot password? Use the code within 30 minutes. Sign in with the new password in the original browser. Existing credentials should remain.',
+'Revocation is permanent. For a test student with one valid enrollment proof, save a working share link. Staff → Issued certificates → revoke that certificate. Open the same link again. Expect REVOKED. Refresh partner eligibility before issuing a replacement. Previously confirmed concert tickets keep their booking.',
+'Wallet recovery revokes old key-bound credentials. Use a separate disposable student with a bound certificate. Staff → Students → Recover wallet key → confirm. After revocation finishes, register a new key in the replacement profile, issue a new certificate and repeat live verification.']
+]
+const boxes=[]
+for(const [title,...steps] of sections){
+const s=document.createElement('section');s.innerHTML='<h2>'+title+'</h2>';document.querySelector('#tests').append(s)
+for(const step of steps){const label=document.createElement('label');label.innerHTML='<input type="checkbox"><span>'+step+'</span>';s.append(label);boxes.push(label.firstChild)}}
+const key='kei-test-b652f27-v1'
+try{const saved=JSON.parse(localStorage.getItem(key)||'[]');boxes.forEach((b,i)=>b.checked=!!saved[i])}catch{}
+function update(){const n=boxes.filter(b=>b.checked).length;document.querySelector('#count').textContent=n+' / '+boxes.length+' checked';const bar=document.querySelector('progress');bar.max=boxes.length;bar.value=n;try{localStorage.setItem(key,JSON.stringify(boxes.map(b=>b.checked)))}catch{}}
+document.addEventListener('change',update);document.querySelector('#reset').onclick=()=>{if(confirm('Clear only the ticks in this checklist?')){boxes.forEach(b=>b.checked=false);update()}};update()
+</script></html>

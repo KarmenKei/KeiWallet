@@ -1,0 +1,22 @@
+% Editable diagram primitives. All coordinates are relative to each diagram.
+\tikzset{every picture/.style={font=\sffamily\small,>=Stealth,thick},
+box/.style={draw,rounded corners=2pt,fill=black!3,align=center,minimum height=10mm,text width=35mm,inner sep=4pt},
+state/.style={box,rounded corners=8pt}, use/.style={ellipse,draw,align=center,fill=black!3,minimum width=48mm,minimum height=12mm},
+msg/.style={above,align=center,font=\sffamily\footnotesize,inner sep=2pt,fill=white},
+tag/.style={fill=white,inner sep=2pt,font=\sffamily\footnotesize,align=center},
+arr/.style={->},reply/.style={->,dashed}}
+\newcommand{\actor}[4]{\begin{scope}[shift={(#2,#3)}]\coordinate (#1) at (0,0);
+\draw (0,.48) circle (.17) (0,.31)--(0,-.16) (-.37,.14)--(.37,.14) (-.31,-.51)--(0,-.16)--(.31,-.51);
+\node[align=center,below,font=\sffamily\footnotesize] at (0,-.55){#4};\end{scope}}
+\newcommand{\cls}[5]{\node[draw,inner sep=0pt,fill=white] (#1) at (#2,#3)
+{\begin{tabular}{@{}c@{}}\rule{0pt}{14pt}\textbf{#4}\\[2pt]\hline
+\hspace{1.5mm}\begin{minipage}{38mm}\raggedright\footnotesize\vspace{4pt}#5\vspace{4pt}\end{minipage}\hspace{1.5mm}\end{tabular}};}
+\newcommand{\rel}[4]{\draw (#1)--node[pos=.23,tag]{#3}node[pos=.77,tag]{#4}(#2);}
+\newenvironment{seq}[5]{\begin{tikzpicture}[x=1cm,y=1.04cm]
+\foreach \p/\x/\n in {a/0/{#1},b/4.15/{#2},c/8.30/{#3},d/12.45/{#4}}{
+\coordinate (\p) at (\x,0);
+\draw[dashed,gray] (\p)--++(0,-#5-.35);
+\node[box,text width=29mm,minimum height=9mm,font=\sffamily\footnotesize\bfseries] at (\p){\n};}
+}{\end{tikzpicture}}
+\newcommand{\send}[5][arr]{\draw[#1] (#2 |- 0,-#4)--node[msg]{#5}(#3 |- 0,-#4);}
+\newcommand{\noteat}[3]{\node[draw=gray,tag,text width=34mm] at (#1 |- 0,-#2){#3};}

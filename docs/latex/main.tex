@@ -1,0 +1,65 @@
+% !TeX program = xelatex
+% Adapted from the supplied Mongolian MUST-Thesis template v2.3
+% (Vel / LaTeXTemplates, Steve Gunn, Sunil Patel), CC BY-NC-SA 3.0.
+\documentclass[a4paper,12pt,oneside]{report}
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{DejaVu Serif}}
+\IfFontExistsTF{Arial}{\setsansfont{Arial}}{\setsansfont{DejaVu Sans}}
+\usepackage[left=30mm,right=15mm,top=24mm,bottom=22mm,headheight=16pt,headsep=7mm,footskip=11mm]{geometry}
+\usepackage{graphicx,booktabs,tabularx,caption,setspace,fancyhdr,tikz}
+\usetikzlibrary{arrows.meta,shapes.geometric,positioning,calc}
+\usepackage[unicode,hidelinks,bookmarksnumbered]{hyperref}
+\input{metadata}
+\hypersetup{pdftitle={\ttitle},pdfsubject={\thesisname},pdflang=mn-MN}
+\definecolor{Cover}{RGB}{102,255,255}
+\definecolor{Chapter}{RGB}{255,220,180}
+\renewcommand{\contentsname}{Гарчиг}
+\renewcommand{\listfigurename}{Зургийн жагсаалт}
+\renewcommand{\listtablename}{Хүснэгтийн жагсаалт}
+\renewcommand{\figurename}{Зураг}
+\renewcommand{\tablename}{Хүснэгт}
+\renewcommand{\bibname}{Ашигласан материалын жагсаалт}
+\renewcommand{\appendixname}{Хавсралт}
+\renewcommand{\chaptername}{Бүлэг}
+\newcommand{\authorshipname}{Зохиогч эрхийн хамгаалал}
+\newcommand{\addchaptertocentry}[1]{\phantomsection\addcontentsline{toc}{chapter}{#1}}
+\newenvironment{declaration}{\chapter*{\authorshipname}}{}
+\newcommand{\front}[1]{\chapter*{#1}\addchaptertocentry{#1}}
+\setcounter{tocdepth}{1}
+\raggedbottom
+\setlength{\emergencystretch}{3em}
+\captionsetup{hypcap=false,font=small,labelfont=bf,justification=centering,skip=6pt}
+\fancypagestyle{body}{\fancyhf{}\fancyhead[L]{\small\itshape\leftmark}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{.4pt}}
+\newcommand{\division}[1]{\clearpage\hypersetup{pageanchor=false}\pagecolor{Chapter}\thispagestyle{empty}
+  \refstepcounter{chapter}\vspace*{\fill}
+  \noindent\rule{\textwidth}{1pt}\par\begin{center}{\Large\bfseries БҮЛЭГ \thechapter\par}
+  \medskip\hrule\bigskip{\LARGE\bfseries #1\par}\end{center}\vspace*{\fill}\clearpage
+  \hypersetup{pageanchor=true}\pagecolor{white}\addtocounter{page}{-1}\phantomsection\addcontentsline{toc}{chapter}{\protect\numberline{\thechapter}#1}
+  \markboth{Бүлэг \thechapter. #1}{}\pagestyle{body}}
+\newcommand{\nextsec}[1]{\clearpage\section{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\tbl}[4]{\par\medskip\begingroup\singlespacing\small\renewcommand{\arraystretch}{1.36}
+\captionof{table}{#1}\label{#2}\noindent\begin{tabularx}{\linewidth}{@{}#3@{}}\toprule #4\bottomrule\end{tabularx}\par\endgroup\medskip}
+\newcommand{\fig}[3]{\par\medskip\noindent\begin{minipage}{\linewidth}\centering\singlespacing
+#3\par\captionof{figure}{#1}\label{#2}\end{minipage}\par\medskip}
+\newcommand{\pic}[3]{\fig{#1}{#2}{\includegraphics[width=.99\linewidth]{figures/#3.pdf}}}
+\input{figures/uml}
+\begin{document}
+\hypersetup{pageanchor=false}
+\pagestyle{empty}
+\input{chapters/title}
+\begingroup\setstretch{1.12}\input{chapters/forms}\endgroup
+\clearpage\hypersetup{pageanchor=true}
+\pagestyle{plain}\pagenumbering{roman}\setstretch{1.32}
+\input{chapters/declaration}
+\input{chapters/front}
+\clearpage\begingroup\singlespacing\tableofcontents\listoffigures\listoftables\endgroup
+\clearpage\pagenumbering{arabic}
+\input{chapters/intro}
+\input{chapters/research}
+\input{chapters/analysis}
+\input{chapters/design}
+\input{chapters/evaluation}
+\input{chapters/references}
+\end{document}
