@@ -2,6 +2,7 @@ import { validProof } from './walletProof.js'
 import { CredentialKind } from '@prisma/client'
 import { logActivity } from './activity.js'
 import { randomUUID, sign } from 'node:crypto'
+import { pagination } from './pagination.js'
 import { Router } from 'express'
 import { db } from './db.js'
 import { issuerPublicKey, readIssuerPrivateKey } from './issuerKeys.js'
@@ -9,7 +10,7 @@ import { assessCredential, signedBytes, view } from './credentialProof.js'
 import { historyFields, requestRevocation, syncCredential } from './credentialLifecycle.js'
 import { registryEnabled, requireApprovedInstitution } from './registry.js'
 import { isSecret, makeSecret, RequestError, secretHash } from './security.js'
-import { requireAdmin, requireSession } from './session.js'
+import { allow, requireSession } from './session.js'
 
 export const issuerCredentials = Router()
 export const studentCredentials = Router()
@@ -63,21 +64,43 @@ function adminView(record) {
   }
 }
 
-issuerCredentials.use(requireSession, requireAdmin)
+issuerCredentials.use(requireSession, allow('ADMIN', 'REGISTRAR'))
 
 issuerCredentials.get('/', async (request, response) => {
-  const records = await db.credential.findMany({
-    where: { institutionId: request.account.institutionId },
-    orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-    include: historyFields,
-  })
-  response.json({ credentials: records.map(adminView) })
+  const { page, search, take, skip } = pagination(request.query)
+  const ready = { revokedAt: null, revokeRequestedAt: null, OR: [{ chainRequired: false }, { anchorTx: { not: null } }] }
+  const filters = {
+    ALL: {}, REVOKED: { revokedAt: { not: null } },
+    PENDING: { revokedAt: null, OR: [{ revokeRequestedAt: { not: null } }, { chainRequired: true, anchorTx: null }] },
+    ACTIVE: { ...ready, expirationDate: { gt: currentDate() } },
+    EXPIRED: { ...ready, expirationDate: { lte: currentDate() } },
+  }
+  const status = request.query.status ?? 'ALL'
+  if (typeof status !== 'string' || !Object.hasOwn(filters, status)) throw new RequestError(400, 'Unknown status.')
+  const where = { institutionId: request.account.institutionId, AND: [filters[status]] }
+  if (search.contains) {
+    const labels = { ENROLLMENT: 'Enrollment certificate', DIPLOMA: 'Graduation diploma',
+      ACHIEVEMENT: 'Academic achievement', SCHOLARSHIP: 'Scholarship certificate',
+      INTERNSHIP: 'Internship completion', LANGUAGE: 'Language proficiency' }
+    const kinds = Object.values(CredentialKind).filter(kind => labels[kind].toLowerCase().includes(search.contains.toLowerCase()))
+    where.OR = [{ studentName: search }, { student: { studentNumber: search } }, { id: search }, { detail: search }, { kind: { in: kinds } }]
+  }
+  const [total, records] = await db.$transaction([
+    db.credential.count({ where }),
+    db.credential.findMany({ where, take, skip, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], include: historyFields }),
+  ])
+  response.json({ page, total, take, credentials: records.map(adminView) })
 })
 
 issuerCredentials.post('/', async (request, response) => {
-  const { studentId, kind = 'ENROLLMENT', issueDate: issue, expirationDate: expiration } = request.body ?? {}
+  const credential = await issueCredential(request.account, request.body)
+  response.status(credential.chainRequired && !credential.anchorTx ? 202 : 201).json({ credential: adminView(credential) })
+})
+
+export async function issueCredential(account, body, bulk = false) {
+  const { studentId, kind = 'ENROLLMENT', issueDate: issue, expirationDate: expiration } = body ?? {}
   if (!Object.values(CredentialKind).includes(kind)) throw new RequestError(400, 'Choose a credential type.')
-  const detail = kind !== 'ENROLLMENT' && typeof request.body?.detail === 'string' ? request.body.detail.trim() : null
+  const detail = kind !== 'ENROLLMENT' && typeof body?.detail === 'string' ? body.detail.trim() : null
   if (kind !== 'ENROLLMENT' && (!detail || detail.length > 200 || detail.includes('\0'))) {
     throw new RequestError(400, 'Describe the award or qualification in 1–200 characters.')
   }
@@ -87,7 +110,7 @@ issuerCredentials.post('/', async (request, response) => {
     throw new RequestError(400, 'Enter an issue date no later than today and an expiration date after it.')
   }
   if (typeof studentId !== 'string') throw new RequestError(400, 'Select a student.')
-  const institutionId = request.account.institutionId
+  const institutionId = account.institutionId
   const issuer = await db.institution.findUniqueOrThrow({ where: { id: institutionId } })
   if (!issuer.issuerPublicKey) throw new RequestError(503, 'Register this institution’s signing key before issuing.')
   if (registryEnabled) await requireApprovedInstitution(issuer)
@@ -103,22 +126,30 @@ issuerCredentials.post('/', async (request, response) => {
     if (student.walletRecoveryAt) throw new RequestError(409, 'Finish wallet recovery before issuing a replacement.')
     const institution = await tx.institution.findUniqueOrThrow({ where: { id: institutionId } })
     if (!institution.issuerPublicKey) throw new RequestError(503, 'Register this institution’s signing key before issuing.')
-    return createSignedCredential(tx, student, institution, issueDate, expirationDate, request.account, kind, detail)
+    if (bulk && await tx.credential.findFirst({ where: {
+      institutionId, studentId, kind, revokedAt: null, expirationDate: { gt: currentDate() },
+    } })) throw new RequestError(409, 'An unexpired enrollment certificate already exists. Review it before reissuing.')
+    return createSignedCredential(tx, student, institution, issueDate, expirationDate, account, kind, detail)
   }, { isolationLevel: 'Serializable' })
   if (credential.chainRequired) {
     try { credential = await syncCredential(credential.id, institutionId) ?? credential } catch { /* Retry from issuance history. */ }
   }
-  response.status(credential.chainRequired && !credential.anchorTx ? 202 : 201).json({ credential: adminView(credential) })
-})
+  return credential
+}
 
 issuerCredentials.post('/:id/revoke', async (request, response) => {
-  let credential = await requestRevocation(request.params.id, request.account)
-  if (!credential) throw new RequestError(404, 'Credential not found.')
-  if (credential.chainRequired) {
-    try { credential = await syncCredential(credential.id, request.account.institutionId) ?? credential } catch { /* Keep the revocation pending. */ }
-  }
+  const credential = await revokeCredential(request.account, request.params.id)
   response.status(credential.revokeRequestedAt ? 202 : 200).json({ credential: adminView(credential) })
 })
+
+export async function revokeCredential(account, id) {
+  let credential = await requestRevocation(id, account)
+  if (!credential) throw new RequestError(404, 'Credential not found.')
+  if (credential.chainRequired) {
+    try { credential = await syncCredential(credential.id, account.institutionId) ?? credential } catch { /* Keep the revocation pending. */ }
+  }
+  return credential
+}
 
 issuerCredentials.post('/:id/sync', async (request, response) => {
   let credential

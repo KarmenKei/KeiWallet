@@ -48,7 +48,8 @@ export type Verification = {
 }
 
 export const credentialApi = {
-  issued: () => request<{ credentials: IssuedCredential[] }>('admin/credentials'),
+  issued: (q: string, status: string, page: number) => request<{ total: number; credentials: IssuedCredential[] }>(
+    'admin/credentials?' + new URLSearchParams({ q, status, page: String(page) })),
   issue: (input: { kind: CredentialKind; detail: string; studentId: string; issueDate: string; expirationDate: string }) =>
     request<{ credential: IssuedCredential }>('admin/credentials', input),
   revoke: (id: string) => request<{ credential: IssuedCredential }>('admin/credentials/' + encodeURIComponent(id) + '/revoke', {}),

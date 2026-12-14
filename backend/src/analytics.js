@@ -1,10 +1,10 @@
 import { Router } from 'express'
 import { db } from './db.js'
 import { checkedRegistry, registryEnabled } from './registry.js'
-import { requireSession, requireAdmin } from './session.js'
+import { requireSession, allow } from './session.js'
 
 export const analytics = Router()
-analytics.use(requireSession, requireAdmin)
+analytics.use(requireSession, allow('ADMIN', 'AUDITOR'))
 analytics.get('/', async (req, res) => {
   const institutionId = req.account.institutionId
   const students = where => db.studentProfile.count({ where: { institutionId, ...where } })

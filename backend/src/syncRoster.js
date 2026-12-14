@@ -46,8 +46,7 @@ async function invite(student, institution) {
   }
 }
 
-async function sync() {
-  const institution = await db.institution.findUniqueOrThrow({ where: { slug } })
+async function sync(institution, job) {
   const input = createReadStream(file)
   const parser = input.pipe(parse({ bom: true, trim: true, skip_empty_lines: true, max_record_size: 8192 }))
   input.on('error', error => parser.destroy(error))
@@ -58,6 +57,7 @@ async function sync() {
   const emails = new Set()
   async function flush() {
     await applyRows(institution.id, rows, undefined, { actor: 'roster-sync', reason: 'University enrollment export' })
+    await db.staffJob.update({ where: { id: job.id }, data: { processed: { increment: rows.length } } })
     rows = []
   }
   try {
@@ -69,7 +69,8 @@ async function sync() {
         continue
       }
       const row = parseRow(header, record, line)
-      if (row.error || numbers.has(row.data.studentNumber) || emails.has(row.data.email)) throw new Error('Invalid or repeated record at row ' + line)
+      if (row.error) throw new Error('Invalid roster row ' + line + '. ' + row.error)
+      if (numbers.has(row.data.studentNumber) || emails.has(row.data.email)) throw new Error('Repeated student number or email at row ' + line)
       numbers.add(row.data.studentNumber)
       emails.add(row.data.email)
       rows.push(row)
@@ -79,6 +80,7 @@ async function sync() {
     if (rows.length) await flush()
   } finally { input.destroy() }
 
+  await db.staffJob.update({ where: { id: job.id }, data: { total: numbers.size } })
   // Send only invitations that have no current activation code. Page by immutable ID.
   let after = ''
   let failures = 0
@@ -99,11 +101,33 @@ async function sync() {
 
 try {
   do {
-    try { await sync() }
-    catch (error) {
+    try {
+      const institution = await db.institution.findUniqueOrThrow({ where: { slug } })
+      const scope = { institutionId: institution.id, kind: 'SYNC' }
+      await db.staffJob.updateMany({ where: { ...scope, state: 'RUNNING' }, data: { state: 'FAILED', failures: [{ reason: 'Worker interrupted. Check the source export.' }] } })
+      await db.staffJob.updateMany({ where: { ...scope, state: 'RETRY' }, data: { state: 'RETRIED' } })
+      const job = await db.staffJob.create({ data: { ...scope, actorId: 'roster-sync', state: 'RUNNING' } })
+      try {
+        await sync(institution, job)
+        await db.staffJob.update({ where: { id: job.id }, data: { state: 'COMPLETE' } })
+      } catch (error) {
+        const reason = /^(Invalid roster row |Repeated student number or email at row |Invalid CSV header|Empty roster file|\d+ invitation)/.test(error.message)
+          ? error.message : 'Check the export format, duplicate student records and worker connection.'
+        await db.staffJob.update({ where: { id: job.id }, data: { state: 'FAILED', failures: [{ reason }] } })
+        if (!watch) throw error
+        console.error('Roster sync failed:', reason)
+      }
+      if (watch) {
+        const until = Date.now() + interval * 60000
+        while (Date.now() < until) {
+          await delay(Math.min(5000, until - Date.now()))
+          if (await db.staffJob.count({ where: { ...scope, state: 'RETRY' } })) break
+        }
+      }
+    } catch (error) {
       console.error('Roster sync failed:', error.code || error.message)
       if (!watch) { process.exitCode = 1; break }
+      await delay(5000)
     }
-    if (watch) await delay(interval * 60000)
   } while (watch)
 } finally { await db.$disconnect() }

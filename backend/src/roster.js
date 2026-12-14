@@ -1,12 +1,13 @@
+import { pagination } from './pagination.js'
 import { Router } from 'express'
 import { activationMessage, invitationDelivery } from './activationEmail.js'
 import { db } from './db.js'
 import { commitImport, previewImport, readStudentEmail, readStudentText } from './rosterImport.js'
 import { makeSecret, RequestError, secretHash } from './security.js'
-import { requireAdmin, requireSession } from './session.js'
+import { allow, requireSession } from './session.js'
 
 export const roster = Router()
-roster.use(requireSession, requireAdmin)
+roster.use(requireSession, allow('ADMIN', 'REGISTRAR', 'SUPPORT'))
 
 const rosterFields = {
   id: true,
@@ -25,15 +26,24 @@ function rosterEntry({ accountId, walletPublicKey, walletRecoveryAt, ...student 
 }
 
 roster.get('/', async (request, response) => {
-  const students = await db.studentProfile.findMany({
-    where: { institutionId: request.account.institutionId },
-    orderBy: [{ fullName: 'asc' }, { studentNumber: 'asc' }],
-    select: rosterFields,
-  })
-  response.json({ students: students.map(rosterEntry), invitationDelivery })
+  const { page, search, take, skip } = pagination(request.query)
+  const filters = {
+    all: {}, pending: { accountId: null, enrollmentStatus: 'ENROLLED' },
+    active: { accountId: { not: null } }, inactive: { enrollmentStatus: 'INACTIVE' }, enrolled: { enrollmentStatus: 'ENROLLED' },
+  }
+  const filter = request.query.filter ?? 'all'
+  if (typeof filter !== 'string' || !Object.hasOwn(filters, filter)) throw new RequestError(400, 'Unknown roster filter.')
+  const where = { institutionId: request.account.institutionId, ...filters[filter] }
+  if (search.contains) where.OR = [{ fullName: search }, { studentNumber: search }, { email: search }]
+  const [total, students] = await db.$transaction([
+    db.studentProfile.count({ where }),
+    db.studentProfile.findMany({ where, take, skip, select: rosterFields,
+      orderBy: [{ fullName: 'asc' }, { studentNumber: 'asc' }] }),
+  ])
+  response.json({ page, total, take, students: students.map(rosterEntry), invitationDelivery })
 })
 
-roster.post('/', async (request, response) => {
+roster.post('/', allow('ADMIN', 'REGISTRAR'), async (request, response) => {
   const institutionId = request.account.institutionId
   const email = readStudentEmail(request.body?.email)
   const fullName = readStudentText(request.body?.fullName, 100, 'student name')
@@ -49,15 +59,25 @@ roster.post('/', async (request, response) => {
   response.status(201).json({ student: rosterEntry(student) })
 })
 
-roster.post('/import/preview', async (request, response) => {
+roster.post('/import/preview', allow('ADMIN', 'REGISTRAR'), async (request, response) => {
   response.json(await previewImport(request.account.institutionId, request.body?.csv))
 })
 
-roster.post('/import/commit', async (request, response) => {
+roster.post('/import/commit', allow('ADMIN', 'REGISTRAR'), async (request, response) => {
   if (typeof request.body?.fingerprint !== 'string') throw new RequestError(400, 'Preview the import first.')
   const reason = readStudentText(request.body.reason ?? 'Registrar roster import', 200, 'correction reason')
-  response.json(await commitImport(request.account.institutionId, request.body.csv, request.body.fingerprint,
-    { actor: request.account.id, reason }))
+  const { institutionId, id: actorId } = request.account
+  const data = { institutionId, actorId, kind: 'IMPORT' }
+  let result
+  try {
+    result = await commitImport(institutionId, request.body.csv, request.body.fingerprint, { actor: actorId, reason })
+  } catch (error) {
+    await db.staffJob.create({ data: { ...data, state: 'FAILED', failures: [{ reason: 'Preview and upload a corrected CSV in Students.' }] } })
+    throw error
+  }
+  const total = result.created + result.updated + result.unchanged
+  await db.staffJob.create({ data: { ...data, total, processed: total, state: 'COMPLETE' } })
+  response.json(result)
 })
 
 function issueCode(purpose, lifetime, deliverEmail = false) {
@@ -105,11 +125,11 @@ function issueCode(purpose, lifetime, deliverEmail = false) {
 }
 
 const invitationLifetime = 24 * 60 * 60 * 1000
-roster.post('/:studentId/activation-code', issueCode('ACTIVATION', invitationLifetime))
-roster.post('/:studentId/invitation', issueCode('ACTIVATION', invitationLifetime, true))
-roster.post('/:studentId/reset-code', issueCode('PASSWORD_RESET', 30 * 60 * 1000))
+roster.post('/:studentId/activation-code', allow('ADMIN', 'REGISTRAR'), issueCode('ACTIVATION', invitationLifetime))
+roster.post('/:studentId/invitation', allow('ADMIN', 'REGISTRAR'), issueCode('ACTIVATION', invitationLifetime, true))
+roster.post('/:studentId/reset-code', allow('ADMIN', 'SUPPORT'), issueCode('PASSWORD_RESET', 30 * 60 * 1000))
 
-roster.post('/:id/identity', async (req, res) => {
+roster.post('/:id/identity', allow('ADMIN', 'REGISTRAR'), async (req, res) => {
   const department = readStudentText(req.body?.department, 120, 'department')
   const photo = req.body?.photo
   if (photo != null && (typeof photo !== 'string' || photo.length > 150000 ||

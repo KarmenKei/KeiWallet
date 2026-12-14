@@ -124,7 +124,9 @@ export async function commitImport(institutionId, csv, fingerprint, audit) {
 export async function applyRows(institutionId, rows, fingerprint, audit) {
   return db.$transaction(async (tx) => {
     const planned = await planImport(tx, institutionId, rows)
-    if ((fingerprint !== undefined && planned.fingerprint !== fingerprint) || planned.plan.some((row) => row.error)) {
+    const invalid = planned.plan.find(row => row.error)
+    if (invalid && fingerprint === undefined) throw new RequestError(409, 'Invalid roster row ' + invalid.line + '. ' + invalid.error)
+    if ((fingerprint !== undefined && planned.fingerprint !== fingerprint) || invalid) {
       throw new RequestError(409, 'Preview the file again and fix any errors before importing.')
     }
     let created = 0

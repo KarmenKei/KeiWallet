@@ -12,6 +12,7 @@
     "roster:sync": "node --env-file-if-exists=.env src/syncRoster.js",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
+    "operator:create": "node --env-file-if-exists=.env src/createOperator.js",
     "db:bootstrap": "node --env-file-if-exists=.env src/bootstrapAdmin.js",
     "test:issuer": "node --test test/issuer-workflow.test.js",
     "db:bootstrap:network": "node --env-file-if-exists=.env src/bootstrapNetwork.js",

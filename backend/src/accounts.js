@@ -23,7 +23,7 @@ accounts.post('/login', limitAttempts, async (request, response) => {
     include: { institution: { select: { name: true, countryCode: true } }, student: { select: { studentNumber: true } } },
   })
   const matches = await verifyPassword(password, account?.passwordHash)
-  if (!account || !matches) {
+  if (!account || account.disabled || !matches) {
     throw new RequestError(401, 'Email or password is incorrect.')
   }
   await createSession(request, response, account)

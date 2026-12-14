@@ -10,7 +10,11 @@ The prototype tests whether a university can reuse one enrollment credential for
 
 | Actor | Actions | Trust boundary |
 | --- | --- | --- |
-| Registrar | Import roster, maintain ID details, issue, revoke, recover wallets and review partners | University-scoped administrator session |
+| System administrator | Register universities and their initial administrators | Operator created from the local CLI. Registry signer control stays with the network operator |
+| University administrator | Manage staff, approve partners and perform all university staff actions | Own university |
+| Registrar | Import roster, maintain IDs, send invitations, issue and revoke credentials, retry jobs, inspect registry | Own university |
+| Support officer | Find students, issue password reset codes and recover wallets | Own university |
+| Auditor | View analytics, job reports and registry events | Read-only, own university |
 | Student | Activate account, bind browser key, display ID, share records, approve or disconnect partners, inspect history | Student session and browser signing key for live proof |
 | Public verifier | Open a shared record, scan an ID or request live presentation | Time-limited capability link |
 | Developer | Register an application and manage its API key after approval | Separate developer session |
@@ -32,7 +36,20 @@ classDiagram
     id
     role
     passwordVersion
+    disabled
   }
+  class StaffJob {
+    institutionId
+    actorId
+    kind
+    state
+    processed
+    total
+    pending
+    failures
+  }
+  Institution "1" ..> "*" StaffJob : scopes
+  Account "0..1" ..> "*" StaffJob : initiates
   class StudentProfile {
     studentNumber
     enrollmentStatus
@@ -96,6 +113,32 @@ classDiagram
   PartnerApplication "1" --> "0..1" PartnerKey
   PartnerApplication ..> VerificationRequest : partnerId
 ```
+
+## Bulk processing and registry inspection
+
+```mermaid
+sequenceDiagram
+  actor Registrar
+  participant API
+  participant DB as PostgreSQL
+  participant Worker as API job worker
+  participant Chain as Hardhat
+  Registrar->>API: Confirm selected records
+  API->>DB: Check university scope and queue job
+  API-->>Registrar: Accepted with job ID
+  loop Each record
+    Worker->>DB: Recheck staff permission and load record
+    Worker->>DB: Save signed credential or request revocation
+    Worker->>Chain: Anchor or revoke when configured
+    Worker->>DB: Update progress, failures and pending count
+  end
+  Registrar->>API: View jobs or retry failed records
+  Registrar->>API: Look up transaction
+  API->>Chain: Read issuer-scoped logs and current registry state
+  API-->>Registrar: Block, hash, fingerprint and status
+```
+
+Roster imports use a separate worker. A corrected export can be replayed after a failed synchronization. The worker commits groups of 250 rows, so an error in a later group can leave earlier groups committed. Review the processed count and failure report before retrying.
 
 ## Issuance and revocation
 

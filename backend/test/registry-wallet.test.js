@@ -380,6 +380,15 @@ test('anchors credentials, approves one live proof, and revokes lost wallet keys
   assert.equal((await (await membership('/plan', listener)).json()).state, 'STANDARD')
   assert.equal((await membership('/reserve/student', listener)).status, 409)
   await call(409, 'student/credentials/prepare', {}, student)
+  const explorer = (await call(200, 'admin/explorer', undefined, admin)).data
+  const revocation = explorer.events.find(event => event.operation === 'Credential revoked')
+  assert.equal(revocation.status, 'Revoked')
+  assert.match(revocation.fingerprint, /^0x[a-f0-9]{64}$/)
+  assert(!JSON.stringify(explorer).includes(record.studentName))
+  const transactionPath = 'admin/explorer?tx=' + revocation.hash
+  assert.equal((await call(200, transactionPath, undefined, admin)).data.events.length, 1)
+  assert.equal((await call(200, transactionPath, undefined, outsideAdmin)).data.events.length, 0)
+  await call(403, transactionPath, undefined, student)
   const renewed = (await issue(201, first.student.student, admin)).data.credential
   const renewalShare = (await call(201, 'student/credentials/' + renewed.id + '/share', {}, student)).data
   assert.equal((await (await membership('/plan', listener)).json()).state, 'STUDENT')
@@ -454,4 +463,24 @@ test('anchors credentials, approves one live proof, and revokes lost wallet keys
   const replacement = (await issue(201, first.student.student, admin)).data.credential
   assert.notEqual(replacement.id, record.id)
   assert(replacement.holderBound && replacement.anchorTx)
+  const target = (await call(201, 'admin/students', {
+    studentNumber: 'BULK', fullName: 'Batch Student', email: 'bulk-' + suffix + '@example.test',
+  }, admin)).data.student
+  for (const kind of ['ISSUE', 'REVOKE']) {
+    const credential = await db.credential.findFirst({ where: { studentId: target.id } })
+    const { id } = (await call(202, 'admin/jobs', {
+      kind, confirmed: true, targets: [credential?.id ?? target.id], expires: expirationDate,
+    }, admin)).data
+    for (let i = 0; i < 100; i++) {
+      const job = await db.staffJob.findUniqueOrThrow({ where: { id } })
+      if (job.state === 'COMPLETE') break
+      assert.notEqual(job.state, 'FAILED')
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    const record = await db.credential.findFirstOrThrow({ where: { studentId: target.id } })
+    const tx = kind === 'ISSUE' ? record.anchorTx : record.revocationTx
+    assert.ok(tx)
+    const events = (await call(200, 'admin/explorer?tx=' + tx, undefined, admin)).data.events
+    assert.equal(events[0].status, kind === 'ISSUE' ? 'Anchored' : 'Revoked')
+  }
 })

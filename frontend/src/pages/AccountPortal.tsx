@@ -82,7 +82,7 @@ export default function AccountPortal({ account, activationCode, presentToken, c
   if (account && presentToken) return <PresentCredential account={account} token={presentToken} />
 
   if (account) {
-    return account.role === 'ADMIN' ? <IssuerDashboard account={account} /> : <StudentWallet account={account} />
+    return account.role !== 'STUDENT' ? <IssuerDashboard account={account} /> : <StudentWallet account={account} />
   }
 
   const formError = error ?? sessionError

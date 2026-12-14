@@ -1,0 +1,136 @@
+.staff-layout {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  gap: clamp(1.5rem, 3.5vw, 3.25rem);
+  align-items: start;
+  padding-block: clamp(1.5rem, 3vw, 3rem) 4rem;
+}
+.staff-nav { overflow-wrap: anywhere; padding-block: .7rem; }
+.staff-nav h1, .staff-group h2, .student-directory > .student-columns {
+  font: 750 .71rem/1.45 var(--face);
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--muted);
+}
+.staff-nav > strong { display: block; margin-top: .6rem; font-size: 1.06rem; letter-spacing: -.025em; }
+.staff-nav > span, .staff-content small, .student-number, .student-more p, .ops-pager {
+  color: var(--muted); font-size: .86rem;
+}
+.staff-group { margin-top: 1.35rem; }
+.staff-group:first-of-type { padding-top: 1.45rem; border-top: 1px solid var(--edge); }
+.staff-group h2 { margin: 0 0 .45rem .75rem; }
+.staff-group button {
+  display: flex; align-items: center; gap: .75rem; width: 100%; padding: .72rem .8rem;
+  border: none; border-radius: .68rem; background: none; text-align: left;
+  font: 600 .94rem/1.4 var(--face); color: #385653;
+}
+.staff-group svg { width: 1.2rem; height: 1.2rem; flex: none; }
+.staff-group button:hover { background: var(--wash); }
+.staff-group button[aria-pressed=true] { background: var(--deep); color: white; }
+.staff-group button[aria-pressed=true] svg { color: var(--accent); }
+.staff-switch { display: none; }
+@media (min-width: 901px) and (min-height: 760px) {
+  .staff-nav { position: sticky; top: 1rem; }
+}
+.staff-content {
+  padding: clamp(1.25rem, 2.6vw, 2.25rem); background: white; min-width: 0;
+  border-radius: 1.15rem; border: 1px solid var(--edge); box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+.staff-content h2 { font: 700 clamp(1.5rem, 2.35vw, 2rem)/1.16 var(--face); letter-spacing: -.045em; }
+.staff-content > .ops-row:first-child { margin-top: 0; }
+.staff-content > p { font-size: .94rem; max-width: 72ch; }
+.staff-content .action { font-size: .9rem; min-height: 2.55rem; padding: .58rem .95rem; border-radius: .65rem; font-weight: 650; }
+.staff-content .action-secondary { background: white; border-color: #c9dad3; }
+.staff-content .action-secondary:is(:hover,[aria-expanded=true]) { background: var(--wash); }
+.staff-content .roster-import, .import-body, .roster-heading + form, .staff-content .credential-history {
+  border-radius: .7rem; padding: .82rem 1rem; margin-block: 1rem; background: #f6f9f7; font-size: .91rem;
+}
+.import-body > form, .staff-content .batch-list + .field { margin-block: .85rem; }
+.staff-content summary { cursor: pointer; }
+.staff-content .roster-filters { grid-template-columns: 1fr minmax(12rem, 30%); margin-block: 1.35rem 1rem; }
+.staff-content .field :is(input, select) { border-color: #c9d7d1; }
+.roster-search { position: relative; }
+.roster-search input { padding-left: 2.4rem; }
+.roster-search::before {
+  content: ""; width: 1rem; height: 1rem; position: absolute; left: .85rem; top: calc(50% - .5rem);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23486361' stroke-width='1.8'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='m12 12 6 6'/%3E%3C/svg%3E") center/contain;
+  pointer-events: none;
+}
+.student-columns {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(6rem, 17%) minmax(10rem, 23%) 1rem;
+  gap: .75rem; align-items: center; padding: .95rem .65rem; list-style: none;
+}
+.student-directory > .student-columns { padding-block: .65rem; }
+.student-row { border-top: 1px solid var(--edge); }
+.student-row .student-columns::-webkit-details-marker { display: none; }
+.student-row .student-columns::after {
+  content: ""; width: .5rem; height: .5rem; border: solid var(--quiet); border-width: 0 1.8px 1.8px 0;
+  transform: rotate(45deg); justify-self: center;
+}
+.student-row[open] summary.student-columns::after { transform: rotate(225deg); }
+.student-row summary.student-columns:hover, .student-row[open] { background: #f6faf7; }
+.student-person { display: flex; align-items: center; gap: .8rem; min-width: 0; }
+.student-person strong, .student-person small { display: block; }
+.student-person strong { font-size: .96rem; font-weight: 650; }
+.student-initials {
+  display: grid; place-items: center; flex: none; width: 2.45rem; aspect-ratio: 1; border-radius: 50%;
+  font-weight: 700; font-size: .82rem; background: var(--wash); color: var(--sea);
+}
+.student-number, .ops-pager { font-variant-numeric: tabular-nums; }
+.student-status { display: grid; justify-items: start; gap: .25rem; }
+.staff-content .ops-state {
+  padding: .22rem .6rem; font-size: .78rem; font-weight: 650; text-transform: capitalize;
+  display: inline-flex; align-items: center; gap: .38rem; line-height: 1.5;
+}
+.ops-state::before { content: ""; width: .38rem; height: .38rem; border-radius: 50%; background: currentColor; flex: none; }
+.student-status .ops-state { text-transform: none; }
+.ops-state:is([data-state=pending],[data-state=running],[data-state=queued],[data-state=retry]) { background: #fff3d9; color: #80500c; }
+.ops-state:is([data-state=revoked],[data-state=inactive],[data-state=suspended],[data-state=failed]) { background: #ffebe6; color: #93372d; }
+.student-more { padding: 0 1rem 1rem 3.9rem; }
+.student-more .roster-actions { margin-top: .55rem; align-items: baseline; }
+.student-more .id-edit { font-size: .9rem; margin-right: .5rem; }
+.student-more .id-edit[open] { width: 100%; }
+.staff-content .ops-pager { border-top: 1px solid var(--edge); margin: 0; padding-top: 1rem; }
+.ops-pager button:disabled { cursor: default; }
+.staff-dialog {
+  width: min(32rem, 92vw); max-height: 88dvh; padding: 1.5rem; border-radius: 1rem;
+  color: var(--ink); border: 0; overflow-wrap: anywhere;
+}
+.staff-dialog::backdrop { background: #0d242778; }
+.dialog-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: .85rem; }
+.dialog-title button { border: none; background: var(--wash); border-radius: 50%; width: 2.25rem; height: 2.25rem; color: inherit; font-size: 1.25rem; }
+.staff-content .chain-head { background: linear-gradient(120deg, #102f31, #126052); color: white; }
+.chain-head summary { font-size: .86rem; color: var(--accent); }
+.staff-content :is(.event-row,.job-row) { border: none; border-top: 1px solid var(--edge); border-radius: 0; margin: .8rem 0 0; padding: .9rem 0 0; }
+.staff-content :is(.event-row,.job-row) summary { color: var(--sea); font-size: .86rem; }
+.staff-content .job-row p { font-size: .9rem; }
+.staff-content .job-row a { text-decoration: underline; margin-right: 1rem; }
+.staff-content .ops-card code { padding: .75rem; border-radius: .5rem; background: #829f9320; }
+.staff-content .metrics { grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); }
+.staff-content .metrics div { background: #f4f8f6; }
+@media(max-width: 900px) {
+  .staff-layout { grid-template-columns: minmax(0,1fr); gap: 1rem; padding-block: 1.25rem; }
+  .staff-group { display: none; }
+  .staff-nav { padding: 0; display: grid; grid-template-columns: 1fr minmax(12rem, 34%); column-gap: 1rem; }
+  .staff-nav > strong { margin-top: .2rem; }
+  .staff-switch { display: grid; grid-column: 2; grid-row: 1 / 4; align-self: center; }
+}
+@media(max-width: 680px) {
+  .staff-nav { display: block; }
+  .staff-switch { margin-top: .65rem; }
+  .staff-nav h1 { position: absolute; clip-path: inset(50%); }
+  .staff-nav > strong { margin-top: 0; }
+  .staff-layout { padding-top: .9rem; }
+  .staff-content { padding: 1rem; }
+  .staff-content .roster-filters { grid-template-columns: minmax(0,1fr); gap: .5rem; margin: .85rem 0; }
+  .student-directory > .student-columns { display: none; }
+  .student-columns { grid-template-columns: minmax(0,1fr) auto 1rem; gap: .5rem; padding: .9rem 0; }
+  .student-person { grid-column: 1 / 3; }
+  .student-number { grid-row: 2; }
+  .student-status { grid-row: 2; justify-items: end; }
+  .student-row summary.student-columns::after { grid-area: 1 / 3; }
+  .student-more { padding: .25rem .25rem 1rem; }
+  .staff-content .ops-pager { margin-top: .75rem; }
+  .staff-content .action { padding-inline: .72rem; }
+}

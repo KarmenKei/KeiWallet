@@ -1,15 +1,23 @@
+import Explorer from '../components/Explorer'
+import Staff from '../components/Staff'
+import { Jobs, Pager, Batch } from '../components/Batch'
 import Analytics from '../components/Analytics'
 import { PartnerReviews } from './Partners'
 import { useEffect, useState, type FormEvent } from 'react'
 import CredentialCard from '../components/CredentialCard'
-import Workspace from '../components/Workspace'
+import StaffNavigation, { type Section } from '../components/StaffNavigation'
+import './staff.css'
 import { accountApi, type Account, type RosterStudent } from '../services/accountApi'
 import { credentialApi, credentialNames, type CredentialKind, type Credential, type IssuedCredential } from '../services/credentialService'
 import UniversityAdmin from './UniversityAdmin'
 
-type Section = 'Students' | 'Issue certificate' | 'Issued certificates' | 'Partners' | 'Analytics'
-const regions = new Intl.DisplayNames(['en'], { type: 'region' })
-const sections: Section[] = ['Students', 'Issue certificate', 'Issued certificates', 'Partners', 'Analytics']
+const sectionsFor: Record<Exclude<Account['role'], 'STUDENT'>, Section[]> = {
+  SYSTEM: ['Universities'],
+  ADMIN: ['Students', 'Issue certificate', 'Issued certificates', 'Jobs', 'Explorer', 'Analytics', 'Partners', 'Staff'],
+  REGISTRAR: ['Students', 'Issue certificate', 'Issued certificates', 'Jobs', 'Explorer'],
+  AUDITOR: ['Analytics', 'Explorer', 'Jobs'],
+  SUPPORT: ['Students'],
+}
 
 function IssueCertificate({ onIssued }: { onIssued: (credential: Credential) => void }) {
   const [students, setStudents] = useState<RosterStudent[] | null>(null)
@@ -22,11 +30,13 @@ function IssueCertificate({ onIssued }: { onIssued: (credential: Credential) => 
 
   useEffect(() => {
     let current = true
-    accountApi.roster()
+    setStudents(previous => previous ? [] : null)
+    setError('')
+    const timer = setTimeout(() => accountApi.roster(studentQuery, kind === 'ENROLLMENT' ? 'enrolled' : 'all')
       .then(({ students }) => { if (current) setStudents(students) })
-      .catch((error: Error) => { if (current) setError(error.message) })
-    return () => { current = false }
-  }, [])
+      .catch((error: Error) => { if (current) setError(error.message) }), 200)
+    return () => { current = false; clearTimeout(timer) }
+  }, [studentQuery, kind])
 
   async function issue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -48,16 +58,13 @@ function IssueCertificate({ onIssued }: { onIssued: (credential: Credential) => 
     }
   }
 
-  const term = studentQuery.trim().toLocaleLowerCase()
-  const matches = students?.filter(student => kind !== 'ENROLLMENT' || student.enrollmentStatus === 'ENROLLED').filter((student) => student.id === selected
-    || [student.fullName, student.studentNumber].some((field) => field.toLocaleLowerCase().includes(term)))
+  const matches = students
 
   return (
     <>
       <h2>Issue an academic credential</h2>
       {!students && !error && <p role="status">Loading students…</p>}
-      {students?.length === 0 && <p>Add an enrolled student to the roster before issuing a certificate.</p>}
-      {!!students?.length && (
+      {students && (
         <form id="issue-form" onSubmit={issue}>
           <label className="field">Credential type
             <select value={kind} onChange={event => { setKind(event.target.value as CredentialKind); setSelected('') }}>
@@ -67,7 +74,7 @@ function IssueCertificate({ onIssued }: { onIssued: (credential: Credential) => 
           {kind !== 'ENROLLMENT' && <label className="field">Award or qualification
             <input key={kind} required maxLength={200} name="detail" placeholder="Enter the official title and relevant details" />
           </label>}
-          <label className="field">Find a student
+          <label className="field">Find a student · first 25 results
             <input type="search" value={studentQuery} onChange={(event) => {
               setStudentQuery(event.currentTarget.value)
               setSelected('')
@@ -98,7 +105,10 @@ function IssueCertificate({ onIssued }: { onIssued: (credential: Credential) => 
   )
 }
 
-function IssuedCertificates({ notice }: { notice: string }) {
+function IssuedCertificates({ notice, onQueued }: { notice: string; onQueued: () => void }) {
+  const [page, move] = useState(1)
+  const [total, setTotal] = useState(0)
+  const [reload, refresh] = useState(0)
   const [credentials, setCredentials] = useState<IssuedCredential[] | null>(null)
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('ALL')
@@ -109,11 +119,14 @@ function IssuedCertificates({ notice }: { notice: string }) {
 
   useEffect(() => {
     let current = true
-    credentialApi.issued()
-      .then(({ credentials }) => { if (current) setCredentials(credentials) })
-      .catch((error: Error) => { if (current) setError(error.message) })
-    return () => { current = false }
-  }, [])
+    setCredentials(null)
+    setError('')
+    setConfirm(null)
+    const timer = setTimeout(() => credentialApi.issued(query, status, page)
+      .then(({ credentials, total }) => { if (current) { setCredentials(credentials); setTotal(total) } })
+      .catch((error: Error) => { if (current) setError(error.message) }), 200)
+    return () => { current = false; clearTimeout(timer) }
+  }, [query, status, page, reload])
 
   async function updateRegistry(id: string, action: 'revoke' | 'sync') {
     setError('')
@@ -123,6 +136,7 @@ function IssuedCertificates({ notice }: { notice: string }) {
       const { credential } = await credentialApi[action](id)
       setCredentials((previous) => previous?.map((item) => item.id === id ? credential : item) ?? null)
       setConfirm(null)
+      refresh(n => n + 1)
       setOperation(credential.registryPending ? 'Registry update pending. Sync the certificate to retry.'
         : action === 'revoke' ? 'Certificate revoked.' : 'Registry record synchronized.')
     } catch (error) {
@@ -132,22 +146,15 @@ function IssuedCertificates({ notice }: { notice: string }) {
     }
   }
 
-  const term = query.trim().toLocaleLowerCase()
-  const visible = credentials?.filter((credential) =>
-    (status === 'ALL' || credential.status === status)
-    && [credential.studentName, credential.studentNumber, credential.id, credentialNames[credential.kind], credential.detail ?? '']
-      .some((field) => field.toLocaleLowerCase().includes(term)),
-  )
-
   return (
     <>
       <h2>Issued certificates</h2>
       <div className="form-grid roster-filters">
         <label className="field">Find certificates
-          <input type="search" value={query} onChange={(event) => setQuery(event.currentTarget.value)} placeholder="Name, student number, or credential ID" />
+          <input type="search" value={query} onChange={(event) => { move(1); setQuery(event.currentTarget.value) }} placeholder="Name, student number, or credential ID" />
         </label>
         <label className="field">Certificate status
-          <select value={status} onChange={(event) => setStatus(event.currentTarget.value)}>
+          <select value={status} onChange={(event) => { move(1); setStatus(event.currentTarget.value) }}>
             <option value="ALL">All certificates</option>
             <option value="ACTIVE">Active</option>
             <option value="PENDING">Registry update pending</option>
@@ -161,10 +168,12 @@ function IssuedCertificates({ notice }: { notice: string }) {
       </p>}
       {error && <p className="feedback feedback-error status-result" role="alert">{error}</p>}
       {!credentials && !error && <p role="status">Loading certificates…</p>}
-      {credentials?.length === 0 && <p>Your university has issued no certificates yet.</p>}
-      {!!credentials?.length && visible?.length === 0 && <p>No certificates match these filters.</p>}
+      {credentials && <Pager page={page} total={total} move={move} />}
+      {credentials && <Batch revoke onQueued={onQueued} rows={credentials.filter(c => c.status === 'ACTIVE').map(c => ({
+        id: c.id, label: [c.studentName, c.studentNumber, credentialNames[c.kind], c.issueDate, c.id].join(' · '),
+      }))} />}
       <ul className="wallet-records">
-        {visible?.map((credential) => (
+        {credentials?.map((credential) => (
           <li key={credential.id}>
             <CredentialCard credential={credential}>
               <details className="credential-history">
@@ -206,40 +215,33 @@ function IssuedCertificates({ notice }: { notice: string }) {
 }
 
 export default function IssuerDashboard({ account }: { account: Account }) {
-  const [section, setSection] = useState<Section>('Students')
+  const sections = account.role === 'STUDENT' ? [] : sectionsFor[account.role]
+  const [section, setSection] = useState<Section>(sections[0])
+  function navigate(next: Section) {
+    setSection(next)
+    window.scrollTo({ top: 0 })
+  }
+  const onQueued = () => navigate('Jobs')
   const [notice, setNotice] = useState('')
-  const location = account.institutionCountryCode && regions.of(account.institutionCountryCode)
   return (
-    <Workspace title="Credential issuance" description={[account.institution, location].filter(Boolean).join(' · ')}
-      sidebar={(
-        <div className="issuance-art" aria-hidden="true">
-          <div className="issuance-monitor">
-            <div className="issuance-screen">
-              <div className="issuance-document">
-                <span className="issuance-document-lines" />
-                <span className="issuance-seal icon icon-check" />
-              </div>
-            </div>
-          </div>
-          <div className="issuance-cap"><span className="issuance-tassel" /></div>
-          <span className="issuance-spark issuance-spark-left" />
-          <span className="issuance-spark issuance-spark-right" />
-        </div>
-      )}
-      toolbar={sections.map((name) => (
-        <button key={name} type="button" aria-pressed={section === name}
-          onClick={() => { setNotice(''); setSection(name) }}>{name}</button>
-      ))}>
+    <div className="site-width staff-layout">
+      <StaffNavigation account={account} sections={sections} current={section}
+        change={name => { setNotice(''); navigate(name) }} />
+      <section className="workspace-panel staff-content" aria-label={section}>
+      {section === 'Jobs' && <Jobs readOnly={account.role === 'AUDITOR'} />}
+      {section === 'Explorer' && <Explorer />}
+      {(section === 'Staff' || section === 'Universities') && <Staff system={section === 'Universities'} />}
       {section === 'Analytics' && <Analytics />}
       {section === 'Partners' && <PartnerReviews />}
-      {section === 'Students' && <UniversityAdmin />}
+      {section === 'Students' && <UniversityAdmin role={account.role} onQueued={onQueued} />}
       {section === 'Issue certificate' && <IssueCertificate onIssued={(credential) => {
         setNotice(credential.status === 'PENDING'
           ? 'Certificate saved. Its blockchain record is pending.'
           : 'Certificate issued to ' + credential.studentName + '.')
-        setSection('Issued certificates')
+        navigate('Issued certificates')
       }} />}
-      {section === 'Issued certificates' && <IssuedCertificates notice={notice} />}
-    </Workspace>
+      {section === 'Issued certificates' && <IssuedCertificates notice={notice} onQueued={onQueued} />}
+      </section>
+    </div>
   )
 }

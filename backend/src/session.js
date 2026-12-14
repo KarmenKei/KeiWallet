@@ -34,15 +34,22 @@ export async function requireSession(request, response, next) {
     select: {
       expiresAt: true,
       passwordVersion: true,
-      account: { select: { ...publicAccountFields, institutionId: true, passwordVersion: true } },
+      account: { select: { ...publicAccountFields, disabled: true, institutionId: true, passwordVersion: true } },
     },
   })
-  if (!session || session.expiresAt <= new Date()
+  if (!session || session.account.disabled || session.expiresAt <= new Date()
       || session.passwordVersion !== session.account.passwordVersion) {
     throw new RequestError(401, 'Sign in to continue.')
   }
   request.account = session.account
   next()
+}
+
+export function allow(...roles) {
+  return (req, res, next) => {
+    if (!roles.includes(req.account.role)) throw new RequestError(403, 'Your staff role cannot perform this action.')
+    next()
+  }
 }
 
 export function requireAdmin(request, response, next) {

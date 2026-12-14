@@ -2,7 +2,7 @@ export type Account = {
   id: string
   email: string
   fullName: string
-  role: 'ADMIN' | 'STUDENT'
+  role: 'ADMIN' | 'STUDENT' | 'REGISTRAR' | 'SUPPORT' | 'AUDITOR' | 'SYSTEM'
   institution: string
   institutionCountryCode: string | null
   studentNumber: string | null
@@ -55,7 +55,9 @@ export const accountApi = {
   logout: () => request<void>('auth/logout', {}),
   completeCode: (mode: 'activate' | 'reset', code: string, password: string) =>
     request<{ fullName: string; email: string } | undefined>('auth/' + mode, { code, password }),
-  roster: () => request<{ students: RosterStudent[]; invitationDelivery: InvitationDelivery }>('admin/students'),
+  roster: (q = '', filter = 'all', page = 1) =>
+    request<{ total: number; students: RosterStudent[]; invitationDelivery: InvitationDelivery }>(
+      'admin/students?' + new URLSearchParams({ q, filter, page: String(page) })),
   previewImport: (csv: string) => request<ImportPreview>('admin/students/import/preview', { csv }),
   commitImport: (csv: string, fingerprint: string, reason: string) => request<ImportTotals>('admin/students/import/commit', { csv, fingerprint, reason }),
   invite: (id: string) => request<Invitation>('admin/students/' + encodeURIComponent(id) + '/invitation', {}),

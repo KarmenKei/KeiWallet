@@ -127,7 +127,7 @@ export default function App() {
                   <p className="header-account-user">{account.fullName}</p>
                   <a href="#account" aria-current={onAccountPage ? 'page' : undefined}
                     onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>
-                    {account.role === 'ADMIN' ? 'Credential issuance' : 'Student wallet'}
+                    {account.role !== 'STUDENT' ? 'Staff workspace' : 'Student wallet'}
                   </a>
                   <button type="button" disabled={signingOut} onClick={() => void signOut()}>
                     {signingOut ? 'Signing out…' : 'Sign out'}

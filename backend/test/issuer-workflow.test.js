@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { promisify } from 'node:util'
+import { execFile, spawn } from 'node:child_process'
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -14,7 +15,7 @@ if (!databaseUrl) throw new Error('Set KEIWALLET_TEST_DATABASE_URL to a migrated
 process.env.DATABASE_URL = databaseUrl
 const { db } = await import('../src/db.js')
 
-test('imports a cohort, activates students, and tracks credential issuance and revocation', { timeout: 30000 }, async (t) => {
+test('imports a cohort, activates students, and tracks credential issuance and revocation', { timeout: 90000 }, async (t) => {
   const scratch = await mkdtemp(join(tmpdir(), 'keiwallet-test-'))
   t.after(async () => rm(scratch, { recursive: true, force: true }))
   t.after(async () => db.$disconnect())
@@ -163,7 +164,10 @@ test('imports a cohort, activates students, and tracks credential issuance and r
   const updatedCsv = csv.replace('Bataa, Ariun', 'Bataa, Ariun Test').replace(secondRow, secondRow.replace('ENROLLED', 'INACTIVE'))
   const changes = await preview(updatedCsv)
   assert.deepEqual(await commit(updatedCsv, changes.fingerprint), { created: 0, updated: 2, unchanged: 28 })
-  const finalRoster = await roster()
+  const firstPage = await roster()
+  assert.equal(firstPage.length, 25)
+  const finalRoster = [...firstPage, ...(await call(200, 'admin/students?page=2', undefined, cookie)).data.students]
+  assert.equal(new Set(finalRoster.map(row => row.id)).size, 30)
   assert.equal(finalRoster.length, 30)
   assert.equal(finalRoster.find((row) => row.studentNumber === '001').id, first.id)
   assert.equal((await call(200, 'auth/session', undefined, studentCookie)).data.account.fullName, 'Bataa, Ariun Test')
@@ -241,4 +245,95 @@ test('imports a cohort, activates students, and tracks credential issuance and r
   assert.equal((await call(200, 'verify/' + share.token)).data.result, 'REVOKED')
   const records = (await call(200, 'admin/credentials', undefined, cookie)).data.credentials
   assert.deepEqual(records.find((record) => record.id === issued.id).history, revoked.history)
+  // Staff boundaries, paging, queue execution and retries.
+  async function member(role) {
+    const email = 'staff-' + role.toLowerCase() + '-' + suffix + '@example.test'
+    const row = (await call(201, 'admin/staff', { email, fullName: role, role, password }, cookie)).data
+    return { ...row, session: await login(email) }
+  }
+  const operator = await db.account.create({ data: { email: 'operator-' + suffix + '@example.test', role: 'SYSTEM',
+    fullName: 'Operator', passwordHash, institutionId: school.id } })
+  const operatorCookie = await login(operator.email)
+  await call(403, 'admin/students', undefined, operatorCookie)
+  const slug = 'new-' + suffix
+  await call(204, 'admin/staff/universities', { slug, name: 'New University', countryCode: 'MN', email: slug + '@example.test',
+    fullName: 'New Admin', password }, operatorCookie)
+  const directory = (await call(200, 'admin/staff/universities', undefined, operatorCookie)).data.universities
+  assert.ok(directory.some(row => row.slug === slug))
+  const registrar = await member('REGISTRAR')
+  const support = await member('SUPPORT')
+  const auditor = await member('AUDITOR')
+  await call(400, 'admin/staff', { role: 'SYSTEM', fullName: 'Operator', email: 'system@example.test', password }, cookie)
+  await call(403, 'admin/staff', undefined, registrar.session)
+  await call(403, 'admin/staff/universities', undefined, cookie)
+  await call(403, 'admin/partners', undefined, registrar.session)
+  await call(403, 'admin/students/' + first.id + '/reset-code', {}, registrar.session)
+  await call(403, 'admin/students', {}, support.session)
+  await call(403, 'admin/credentials', undefined, support.session)
+  await call(403, 'admin/students', undefined, auditor.session)
+  await call(200, 'admin/analytics', undefined, auditor.session)
+  await call(403, 'admin/jobs', {}, auditor.session)
+  await call(403, 'admin/jobs', undefined, studentCookie)
+  await call(503, 'admin/explorer', undefined, auditor.session)
+  await call(404, 'admin/staff/' + support.id, { role: 'REGISTRAR', disabled: false }, otherCookie)
+  await call(204, 'admin/staff/' + support.id, { role: 'SUPPORT', disabled: true }, cookie)
+  await call(401, 'admin/students', undefined, support.session)
+  await call(401, 'auth/login', { email: support.email, password })
+  const batch = { kind: 'ISSUE', targets: [first.id, second.id], expires: expirationDate, confirmed: true }
+  await call(404, 'admin/jobs', batch, otherCookie)
+  await call(400, 'admin/jobs', { ...batch, confirmed: false }, cookie)
+  async function run(body, path = 'admin/jobs') {
+    const { id } = (await call(202, path, body, registrar.session)).data
+    for (let i = 0; i < 80; i++) {
+      const job = (await call(200, 'admin/jobs', undefined, auditor.session)).data.jobs.find(j => j.id === id)
+      if (job && ['FAILED', 'COMPLETE'].includes(job.state)) return job
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    assert.fail('Background job timeout')
+  }
+  const partial = await run(batch)
+  assert.equal(partial.processed, 2)
+  assert.deepEqual(partial.failures.map(f => f.id), [second.id])
+  await db.studentProfile.update({ where: { id: second.id }, data: { enrollmentStatus: 'ENROLLED' } })
+  const retry = await run({}, 'admin/jobs/' + partial.id + '/retry')
+  assert.equal(retry.total, 1)
+  assert.equal(retry.state, 'COMPLETE')
+  const active = (await call(200, 'admin/credentials?status=ACTIVE&q=enrollment', undefined, registrar.session)).data
+  assert.equal(active.total, 2)
+  assert.equal((await run({ kind: 'REVOKE', confirmed: true, targets: active.credentials.map(c => c.id) })).state, 'COMPLETE')
+  assert.equal((await call(200, 'admin/credentials?status=ACTIVE&q=enrollment', undefined, cookie)).data.total, 0)
+  await call(400, 'admin/students?page=0', undefined, cookie)
+  const file = join(scratch, 'sync.csv')
+  const worker = () => promisify(execFile)(process.execPath, ['src/syncRoster.js'], {
+    env: { ...process.env, KEIWALLET_ROSTER_INSTITUTION: slug, KEIWALLET_ROSTER_FILE: file,
+      KEIWALLET_DEMO_OUTBOX: scratch, KEIWALLET_SMTP_URL: '', KEIWALLET_SMTP_FROM: '', NODE_ENV: 'test' },
+  })
+  await writeFile(file, head + 'S1,Sync Test,sync-' + suffix + '@example.test,BAD')
+  await assert.rejects(worker())
+  const newAdmin = await login(slug + '@example.test')
+  const syncPath = 'admin/jobs'
+  const failedSync = (await call(200, syncPath, undefined, newAdmin)).data.jobs[0]
+  assert.equal(failedSync.state, 'FAILED')
+  assert.match(failedSync.failures[0].reason, /row 2/)
+  await call(404, syncPath + '/' + failedSync.id + '/retry', {}, cookie)
+  await call(202, syncPath + '/' + failedSync.id + '/retry', {}, newAdmin)
+  await writeFile(file, head + 'S1,Sync Test,sync-' + suffix + '@example.test,ENROLLED')
+  await worker()
+  const synced = (await call(200, syncPath, undefined, newAdmin)).data.jobs
+  assert.equal(synced[0].state, 'COMPLETE')
+  assert.equal(synced[0].processed, 1)
+  assert.equal(synced[1].state, 'RETRIED')
+  if (process.env.KEIWALLET_SCALE_TEST === 'yes') {
+    for (const count of [10000, 100000]) {
+      const start = count === 10000 ? 1 : 10001
+      await db.$executeRaw`INSERT INTO "StudentProfile" ("id","institutionId","studentNumber","fullName","email")
+        SELECT ${suffix} || '-' || n, ${school.id}, 'test-' || n, 'Scale Student ' || n, ${suffix} || '-' || n || '@example.test'
+        FROM generate_series(${start}::int, ${count}::int) n`
+      const begin = performance.now()
+      const page = (await call(200, 'admin/students?q=Scale&page=' + count / 25, undefined, cookie)).data
+      assert.equal(page.students.length, 25)
+      assert.equal(page.total, count)
+      console.log(count, 'students, filtered last page (ms)', Math.round(performance.now() - begin))
+    }
+  }
 })

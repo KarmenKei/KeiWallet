@@ -12,6 +12,19 @@ Open [KeiMusic](http://127.0.0.1:4200) or [your wallet](http://localhost:5173/#a
 
 KeiMusic checks enrollment when offering student pricing and checks again when the student reserves. A confirmed ticket keeps its booked price.
 
+## Staff workspace and blockchain explorer
+
+Run `npm run demo` to apply migrations and launch the local registry. Sign into [Staff workspace](http://localhost:5173/#account) with the university administrator account.
+
+* **Staff** creates registrar, support and auditor accounts. Set a dedicated demo password of 15–128 characters. Changing roles or disabling an account invalidates its sessions. See [permissions and sequence diagrams](docs/diploma.md).
+* **Students** and **Issued certificates** search the university database 25 records at a time. Select records on one page under **Bulk enrollment issuance** or **Bulk revocation**. The API accepts up to 100 unique targets per request. Bulk issuance skips unexpired enrollment records. Review skipped records in Jobs. Revocation is permanent.
+* **Jobs** shows the latest 50 jobs, including automatic syncs and manually committed imports. The single API worker handles credential batches. Retry failed targets after correcting their records. For a pending chain write use **Issued certificates → Retry registry update**. For CSV preview errors download the row report, correct the file and preview again. A sync retry asks the configured roster worker to reread its current export. Leave that worker running.
+* **Explorer** shows 20 blocks at a time from the current local deployment. Use **Latest blocks** to refresh or paste a transaction hash from **Issued certificates → Issuance history**. The fingerprint and current chain status come from the registry. An anchored credential can still be expired or ineligible for a benefit.
+
+System administration is optional. To create a dedicated platform account, supply `KEIWALLET_OPERATOR_EMAIL` and `KEIWALLET_OPERATOR_PASSWORD` privately to `npm --prefix backend run operator:create`. This command creates a separate account associated with the demo institution. Sign in to **Universities** to provision a university and its initial administrator. Approving its registry signer remains a separate operator action under Local blockchain registry. Use fictional accounts in this local setup.
+
+To exercise large rosters, set `KEIWALLET_SCALE_TEST=yes` when running the issuer integration test against a disposable database. It inserts 100,000 fictional records and times one filtered last-page request at 10,000 and 100,000 rows. These measurements cover a single query path without concurrent users or delivery of invitation emails.
+
 ## Health dashboard and phone testing
 
 Open [System health](http://127.0.0.1:4400) on the Mac. It checks the wallet, account API, PostgreSQL, the local credential registry and both partner connections every 15 seconds. Transit shows as unconfigured until you run `npm run transit:setup` and restart the demo.

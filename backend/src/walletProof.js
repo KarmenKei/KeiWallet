@@ -6,7 +6,7 @@ import { db } from './db.js'
 import { assessCredential } from './credentialProof.js'
 import { requestRevocation, syncCredential } from './credentialLifecycle.js'
 import { isSecret, makeSecret, RequestError, secretHash } from './security.js'
-import { requireAdmin, requireSession } from './session.js'
+import { allow, requireSession } from './session.js'
 
 export const wallet = Router()
 export const liveRequests = Router()
@@ -18,7 +18,7 @@ function studentOnly(request, _response, next) {
 }
 
 wallet.use(requireSession, studentOnly)
-walletRecovery.use(requireSession, requireAdmin)
+walletRecovery.use(requireSession, allow('ADMIN', 'SUPPORT'))
 
 const keyFields = { id: true, walletPublicKey: true, walletRecoveryAt: true }
 function keyView(profile) {

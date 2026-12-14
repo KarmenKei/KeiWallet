@@ -1,3 +1,6 @@
+import { jobs, startJobs } from './jobs.js'
+import { staff } from './staff.js'
+import { explorer } from './explorer.js'
 import { analytics } from './analytics.js'
 import { developers, reviews } from './developers.js'
 import express from 'express'
@@ -44,6 +47,9 @@ app.get('/api/demo-health', async (req, res) => {
   res.json({ database: database.status === 'fulfilled', registry: registryEnabled && registry.status === 'fulfilled' })
 })
 app.use('/api/auth', accounts)
+app.use('/api/admin/staff', staff)
+app.use('/api/admin/jobs', jobs)
+app.use('/api/admin/explorer', explorer)
 app.use('/api/developers', developers)
 app.use('/api/admin/partners', reviews)
 app.use('/api/admin/analytics', analytics)
@@ -76,12 +82,14 @@ app.use((error, request, response, next) => {
 })
 
 await db.$connect()
+const stopJobs = await startJobs()
 const server = app.listen(port, '127.0.0.1', () => {
   console.log(`KeiWallet API listening on http://127.0.0.1:${server.address().port}`)
 })
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, () => {
+    stopJobs()
     server.close(async () => {
       await db.$disconnect()
     })

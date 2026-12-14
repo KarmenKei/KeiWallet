@@ -49,8 +49,7 @@ export default function RosterImport({ onImported }: { onImported: (totals: Impo
   }
 
   return (
-    <details className="roster-import">
-      <summary>Import student roster</summary>
+    <div className="import-body">
       <p>Upload a CSV export from your student registration system. Existing students are matched by student number.</p>
       <form className="form-stack" onSubmit={previewFile}>
         <label className="field">Roster CSV
@@ -72,6 +71,9 @@ export default function RosterImport({ onImported }: { onImported: (totals: Impo
           <p className="import-summary" role="status">
             {preview.rows.filter((row) => row.action === 'create').length} new · {preview.rows.filter((row) => row.action === 'update').length} updates · {preview.rows.filter((row) => row.action === 'unchanged').length} unchanged · {errors} errors
           </p>
+          {errors > 0 && <a download="roster-errors.json" href={'data:application/json,' + encodeURIComponent(
+            JSON.stringify(preview.rows.filter(row => row.error).map(({ line, error }) => ({ line, error })), null, 2)
+          )}>Download row errors</a>}
           <div className="import-table-wrap">
             <table className="import-table">
               <caption className="visually-hidden">Roster import preview</caption>
@@ -92,6 +94,6 @@ export default function RosterImport({ onImported }: { onImported: (totals: Impo
           </div>
         </>
       )}
-    </details>
+    </div>
   )
 }

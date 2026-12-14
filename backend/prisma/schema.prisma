@@ -8,6 +8,10 @@ datasource db {
 }
 
 enum Role {
+  REGISTRAR
+  SUPPORT
+  AUDITOR
+  SYSTEM
   ADMIN
   STUDENT
 }
@@ -43,6 +47,7 @@ model Account {
   fullName           String
   role               Role
   passwordHash       String
+  disabled           Boolean @default(false)
   passwordVersion    Int                 @default(0)
   student            StudentProfile?
   accessCodes        StudentAccessCode[]
@@ -252,4 +257,23 @@ model WalletActivity {
   createdAt     DateTime       @default(now())
 
   @@index([studentId, createdAt])
+}
+
+model StaffJob {
+  id            String   @id @default(uuid())
+  institutionId String
+  actorId       String
+  kind          String
+  state         String   @default("QUEUED")
+  targets       String[] @default([])
+  expires       String?
+  total         Int      @default(0)
+  processed     Int      @default(0)
+  pending       Int      @default(0)
+  failures      Json     @default("[]")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([institutionId, createdAt])
+  @@index([state, kind])
 }
