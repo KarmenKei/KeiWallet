@@ -14,6 +14,8 @@ KeiMusic checks enrollment when offering student pricing and checks again when t
 
 ## Staff workspace and blockchain explorer
 
+For bulk enrollment issuance, see the [Merkle batch walkthrough, proof format and gas benchmarks](docs/merkle-batches.md). Run `npm run benchmark:merkle` from the project root to reproduce the measurements on an isolated Hardhat chain.
+
 Run `npm run demo` to apply migrations and launch the local registry. Sign into [Staff workspace](http://localhost:5173/#account) with the university administrator account.
 
 * **Staff** creates registrar, support and auditor accounts. Set a dedicated demo password of 15–128 characters. Changing roles or disabling an account invalidates its sessions. See [permissions and sequence diagrams](docs/diploma.md).

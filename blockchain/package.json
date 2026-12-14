@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "benchmark": "hardhat compile && node scripts/benchmark.mjs",
     "compile": "hardhat compile",
     "node": "node scripts/local-node.mjs"
   },

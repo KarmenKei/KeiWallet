@@ -115,26 +115,32 @@ export async function issueCredential(account, body, bulk = false) {
   if (!issuer.issuerPublicKey) throw new RequestError(503, 'Register this institution’s signing key before issuing.')
   if (registryEnabled) await requireApprovedInstitution(issuer)
   let credential = await db.$transaction(async (tx) => {
-    const student = await tx.studentProfile.findFirst({
-      where: { id: studentId, institutionId },
-      select: { id: true, fullName: true, enrollmentStatus: true, walletPublicKey: true, walletRecoveryAt: true },
-    })
-    if (!student) throw new RequestError(404, 'Student record not found.')
-    if (kind === 'ENROLLMENT' && student.enrollmentStatus !== 'ENROLLED') {
-      throw new RequestError(409, 'Enrollment certificates can only be issued to enrolled students.')
-    }
-    if (student.walletRecoveryAt) throw new RequestError(409, 'Finish wallet recovery before issuing a replacement.')
     const institution = await tx.institution.findUniqueOrThrow({ where: { id: institutionId } })
-    if (!institution.issuerPublicKey) throw new RequestError(503, 'Register this institution’s signing key before issuing.')
-    if (bulk && await tx.credential.findFirst({ where: {
-      institutionId, studentId, kind, revokedAt: null, expirationDate: { gt: currentDate() },
-    } })) throw new RequestError(409, 'An unexpired enrollment certificate already exists. Review it before reissuing.')
-    return createSignedCredential(tx, student, institution, issueDate, expirationDate, account, kind, detail)
+    return prepareCredential(tx, account, institution, studentId, issueDate, expirationDate, bulk, kind, detail)
   }, { isolationLevel: 'Serializable' })
   if (credential.chainRequired) {
     try { credential = await syncCredential(credential.id, institutionId) ?? credential } catch { /* Retry from issuance history. */ }
   }
   return credential
+}
+
+export async function prepareCredential(tx, account, institution, studentId, issueDate, expirationDate,
+  bulk = true, kind = 'ENROLLMENT', detail = null) {
+  const institutionId = institution.id
+  const student = await tx.studentProfile.findFirst({
+    where: { id: studentId, institutionId },
+    select: { id: true, fullName: true, enrollmentStatus: true, walletPublicKey: true, walletRecoveryAt: true },
+  })
+  if (!student) throw new RequestError(404, 'Student record not found.')
+  if (kind === 'ENROLLMENT' && student.enrollmentStatus !== 'ENROLLED') {
+    throw new RequestError(409, 'Enrollment certificates can only be issued to enrolled students.')
+  }
+  if (student.walletRecoveryAt) throw new RequestError(409, 'Finish wallet recovery before issuing a replacement.')
+  if (!institution.issuerPublicKey) throw new RequestError(503, 'Register this institution’s signing key before issuing.')
+  if (bulk && await tx.credential.findFirst({ where: {
+    institutionId, studentId, kind, revokedAt: null, expirationDate: { gt: currentDate() },
+  } })) throw new RequestError(409, 'An unexpired enrollment certificate already exists. Review it before reissuing.')
+  return createSignedCredential(tx, student, institution, issueDate, expirationDate, account, kind, detail)
 }
 
 issuerCredentials.post('/:id/revoke', async (request, response) => {

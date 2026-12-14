@@ -50,6 +50,7 @@ export function Batch({ rows, revoke = false, onQueued }: {
 }
 
 type Job = { id: string; actor: string; kind: string; state: string; processed: number; total: number; pending: number
+  batch?: { root: string; size: number; tx: string | null }
   createdAt: string; failures: { id?: string; reason: string }[] }
 const names: Record<string, string> = { ISSUE: 'Enrollment issuance', REVOKE: 'Certificate revocation', SYNC: 'Roster sync', IMPORT: 'CSV import' }
 
@@ -96,6 +97,11 @@ export function Jobs({ readOnly }: { readOnly: boolean }) {
       {job.total > 0 && job.state === 'RUNNING' && <progress aria-label="Records processed" value={job.processed} max={job.total} />}
       <p>{job.processed.toLocaleString()} {job.total > 0 && 'of ' + job.total.toLocaleString()} processed
         {job.pending > 0 && ' · ' + job.pending + ' pending at completion. Check Issued certificates to sync.'}</p>
+      {job.batch && <details className="batch-proof">
+        <summary>Merkle batch · {job.batch.size} {job.batch.size === 1 ? 'credential' : 'credentials'} · {job.batch.tx ? '1 transaction' : 'Pending'}</summary>
+        <small>Merkle root</small><code>{job.batch.root}</code>
+        {job.batch.tx && <><small>Transaction hash</small><code>{job.batch.tx}</code></>}
+      </details>}
       {job.failures.length > 0 && <details><summary>Failure report ({job.failures.length})</summary>
         {job.failures.map((item, i) => <p key={i}>{item.id && <code>{item.id} · </code>}{item.reason}</p>)}
         <a download={'report-' + job.id + '.json'} href={'data:application/json,' + encodeURIComponent(JSON.stringify(job.failures, null, 2))}>Download report</a>

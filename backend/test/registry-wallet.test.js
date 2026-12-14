@@ -11,7 +11,7 @@ import { promisify } from 'node:util'
 import { Contract, id } from 'ethers'
 import { localProvider, issuerRef, credentialRef } from '../src/registry.js'
 import { issuerPublicKey } from '../src/issuerKeys.js'
-import { signedBytes } from '../src/credentialProof.js'
+import { digestOf, signedBytes } from '../src/credentialProof.js'
 import { hashPassword, secretHash } from '../src/security.js'
 
 const databaseUrl = process.env.KEIWALLET_TEST_DATABASE_URL
@@ -127,7 +127,20 @@ test('anchors credentials, approves one live proof, and revokes lost wallet keys
     studentId: profile.id, issueDate, expirationDate,
   }, cookie)
   await issue(409, second.student.student, outsideAdmin)
+  // Exercise the same downstream wallet, partner and recovery flows with both formats.
+  const useBatch = process.env.KEIWALLET_TEST_BATCH === 'yes'
+  if (useBatch) {
+    const { id } = (await call(202, 'admin/jobs', { kind: 'ISSUE', confirmed: true,
+      targets: [first.student.student.id], expires: expirationDate }, admin)).data
+    for (let i = 0; i < 100; i++) {
+      const job = await db.staffJob.findUniqueOrThrow({ where: { id } })
+      if (job.state === 'COMPLETE') break
+      assert.notEqual(job.state, 'FAILED')
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+  }
   const record = (await call(200, 'student/credentials/prepare', {}, student)).data.credential
+  assert.equal(Boolean(record.batch), useBatch)
   assert.equal((await call(200, 'student/credentials/prepare', {}, student)).data.credential.id, record.id)
   assert(record.chainRequired && record.holderBound)
   const identityPath = 'admin/students/' + first.student.student.id + '/identity'
@@ -161,7 +174,7 @@ test('anchors credentials, approves one live proof, and revokes lost wallet keys
   assert.equal(metrics.registry, 'Available')
   assert.equal((await call(200, 'student/credentials/activity', undefined, outsideStudent)).data.events.length, 0)
   const entry = await registry.credentials(credentialRef(record.id))
-  assert.equal(entry.issuer, issuerRef(first.school.id))
+  if (!useBatch) assert.equal(entry.issuer, issuerRef(first.school.id))
   const anchored = await db.credential.findUniqueOrThrow({ where: { id: record.id } })
   assert.match(anchored.anchorTx, /^0x[a-f0-9]{64}$/)
   const receipt = await provider.getTransactionReceipt(anchored.anchorTx)
@@ -171,7 +184,7 @@ test('anchors credentials, approves one live proof, and revokes lost wallet keys
   await assert.rejects(registry.connect(await provider.getSigner(0)).approveIssuer.staticCall(
     issuerRef(second.school.id), issuer.address, id('duplicate-signer'),
   ))
-  await assert.rejects(registry.connect(issuer).anchor.staticCall(entry.issuer, credentialRef(record.id), entry.digest))
+  if (!useBatch) await assert.rejects(registry.connect(issuer).anchor.staticCall(entry.issuer, credentialRef(record.id), entry.digest))
   await call(404, 'admin/credentials/' + record.id + '/revoke', {}, outsideAdmin)
 
   const share = (await call(201, 'student/credentials/' + record.id + '/share', {}, student)).data
@@ -381,7 +394,7 @@ test('anchors credentials, approves one live proof, and revokes lost wallet keys
   assert.equal((await membership('/reserve/student', listener)).status, 409)
   await call(409, 'student/credentials/prepare', {}, student)
   const explorer = (await call(200, 'admin/explorer', undefined, admin)).data
-  const revocation = explorer.events.find(event => event.operation === 'Credential revoked')
+  const revocation = explorer.events.find(event => event.operation === (useBatch ? 'Batch member revoked' : 'Credential revoked'))
   assert.equal(revocation.status, 'Revoked')
   assert.match(revocation.fingerprint, /^0x[a-f0-9]{64}$/)
   assert(!JSON.stringify(explorer).includes(record.studentName))
@@ -455,7 +468,8 @@ test('anchors credentials, approves one live proof, and revokes lost wallet keys
   const revoked = (await call(200, sharedPath)).data
   assert.equal(revoked.result, 'REVOKED')
   assert.equal((await plan()).state, 'STANDARD')
-  assert.equal((await registry.credentials(credentialRef(record.id))).revoked, true)
+  assert.equal(useBatch ? await registry.batchRevoked(issuerRef(first.school.id), credentialRef(record.id))
+    : (await registry.credentials(credentialRef(record.id))).revoked, true)
   assert.match(revoked.evidence.revocation.hash, /^0x[a-f0-9]{64}$/)
   assert.equal((await read()).verification.result, 'REVOKED')
   await register(original, 409)
@@ -483,4 +497,141 @@ test('anchors credentials, approves one live proof, and revokes lost wallet keys
     const events = (await call(200, 'admin/explorer?tx=' + tx, undefined, admin)).data.events
     assert.equal(events[0].status, kind === 'ISSUE' ? 'Anchored' : 'Revoked')
   }
+
+  if (useBatch) await t.test('100-record job limit and partial retry', async () => {
+    const targets = Array.from({ length: 100 }, (_, i) => suffix + '-large-' + i)
+    await db.studentProfile.createMany({ data: targets.map((id, i) => ({
+      id, institutionId: first.school.id, studentNumber: 'L' + i, fullName: 'Large Batch ' + i,
+      email: id + '@example.test',
+    })) })
+    const submit = async ids => {
+      const { id } = (await call(202, 'admin/jobs', {
+        kind: 'ISSUE', confirmed: true, targets: ids, expires: expirationDate,
+      }, admin)).data
+      for (let i = 0; i < 150; i++) {
+        const job = await db.staffJob.findUniqueOrThrow({ where: { id } })
+        if (['COMPLETE', 'FAILED'].includes(job.state)) return job
+        await new Promise(resolve => setTimeout(resolve, 100))
+      }
+      assert.fail('Batch did not finish.')
+    }
+    const job = await submit(targets)
+    assert.equal(job.state, 'COMPLETE')
+    const rows = await db.credential.findMany({ where: { batchJobId: job.id } })
+    assert.equal(rows.length, 100)
+    assert.ok(rows[0].anchorTx)
+    assert.equal(new Set(rows.map(row => row.anchorTx)).size, 1)
+    for (const row of rows) {
+      const p = row.merkleProof
+      assert(await registry.verifyInclusion(p.issuer, p.batch, credentialRef(row.id), digestOf(row), p.index, p.siblings))
+    }
+    await call(200, 'admin/credentials/' + rows[0].id + '/revoke', {}, admin)
+    assert.equal(await db.credential.count({ where: { batchJobId: job.id, revokedAt: null } }), 99)
+    const partial = await submit([rows[0].studentId, rows[1].studentId])
+    assert.equal(partial.state, 'FAILED')
+    assert.deepEqual(partial.failures.map(item => item.id), [rows[1].studentId])
+    const replacement = await db.credential.findFirstOrThrow({ where: { batchJobId: partial.id } })
+    assert.equal(replacement.merkleProof.size, 1)
+    assert.ok(replacement.anchorTx)
+  })
+
+  await t.test('one root for ten students, ten proofs, retry and independent revocation', async () => {
+    const before = (await call(200, 'admin/analytics', undefined, admin)).data
+    const targets = []
+    for (let i = 0; i < 10; i++) {
+      const row = await db.studentProfile.create({ data: {
+        institutionId: first.school.id, studentNumber: 'TREE' + i, fullName: 'Batch Student ' + i,
+        email: 'tree-' + suffix + '-' + i + '@example.test',
+      } })
+      targets.push(row.id)
+    }
+    const { id: jobId } = (await call(202, 'admin/jobs', {
+      kind: 'ISSUE', confirmed: true, targets, expires: expirationDate,
+    }, admin)).data
+    for (let i = 0; i < 100; i++) {
+      const job = await db.staffJob.findUniqueOrThrow({ where: { id: jobId } })
+      assert.notEqual(job.state, 'FAILED', JSON.stringify(job.failures))
+      if (job.state === 'COMPLETE') break
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    const rows = await db.credential.findMany({ where: { batchJobId: jobId } })
+    assert.equal(rows.length, 10)
+    assert.ok(rows[0].anchorTx)
+    assert.equal(new Set(rows.map(r => r.anchorTx)).size, 1)
+    const proof = rows[0].merkleProof
+    const { batch, root } = proof
+    const authority = issuerRef(first.school.id)
+    assert.equal((await registry.batches(authority, batch)).root, root)
+    assert.equal((await call(200, 'admin/jobs', undefined, admin)).data.jobs.find(j => j.id === jobId).batch.size, 10)
+    assert.equal((await call(200, 'admin/explorer?tx=' + rows[0].anchorTx, undefined, admin)).data.events[0].fingerprint, root)
+    const stats = (await call(200, 'admin/analytics', undefined, admin)).data
+    assert.equal(stats.anchors - before.anchors, 10)
+    assert.equal(stats.issuanceTransactions - before.issuanceTransactions, 1)
+    const paths = []
+    for (const row of rows) {
+      const p = row.merkleProof
+      assert.equal(p.root, root)
+      assert(await registry.verifyInclusion(authority, batch, credentialRef(row.id), digestOf(row), p.index, p.siblings))
+      const token = randomBytes(32).toString('base64url')
+      await db.credentialShare.create({ data: { tokenHash: secretHash(token), credentialId: row.id,
+        expiresAt: new Date(Date.now() + 60000) } })
+      paths.push('verify/' + token)
+      const result = (await call(200, paths.at(-1))).data
+      assert.equal(result.result, 'VERIFIED')
+      assert.equal(result.evidence.merkle.root, root)
+      if (paths.length === 1) {
+        const proofFile = join(scratch, 'proof.json')
+        await writeFile(proofFile, JSON.stringify(result.evidence.merkle))
+        await run(process.execPath, ['src/checkInclusion.js', proofFile, root])
+        await assert.rejects(run(process.execPath, ['src/checkInclusion.js', proofFile, id('wrong')]))
+      }
+    }
+    const row = rows[0]
+    const args = [authority, batch, credentialRef(row.id), digestOf(row), proof.index, proof.siblings]
+    await assert.rejects(registry.connect(unauthorized).anchorBatch.staticCall(authority, id('other'), root, 10))
+    await assert.rejects(registry.connect(issuer).anchorBatch.staticCall(authority, batch, root, 10))
+    await assert.rejects(registry.connect(unauthorized).revokeMember.staticCall(...args))
+    await assert.rejects(registry.connect(issuer).revokeMember.staticCall(...args.slice(0, 5), []))
+    assert.equal(await registry.verifyInclusion(...args.slice(0, 3), id('altered'), ...args.slice(4)), false)
+    assert.equal(await registry.verifyInclusion(...args.slice(0, 4), (proof.index + 1) % 10, proof.siblings), false)
+    assert.equal(await registry.verifyInclusion(issuerRef(second.school.id), ...args.slice(1)), false)
+    const where = { id: row.id }
+    await db.credential.update({ where, data: { merkleProof: { ...proof, siblings: [id('wrong')] } } })
+    assert.equal((await call(200, paths[0])).data.result, 'INVALID')
+    await db.credential.update({ where, data: { merkleProof: proof } })
+    // Lost receipt after a successful chain write. One retry must repair all ten.
+    await db.credential.updateMany({ where: { batchJobId: jobId }, data: { anchorTx: null, anchorBlock: null } })
+    await call(200, 'admin/credentials/' + row.id + '/sync', {}, admin)
+    assert.equal(await db.credential.count({ where: { batchJobId: jobId, anchorTx: row.anchorTx } }), 10)
+    assert.equal((await registry.queryFilter(registry.filters.BatchAnchored(batch, authority))).length, 1)
+    await call(404, 'admin/credentials/' + row.id + '/revoke', {}, outsideAdmin)
+    await call(200, 'admin/credentials/' + row.id + '/revoke', {}, admin)
+    assert(await registry.verifyInclusion(...args))
+    assert(await registry.batchRevoked(authority, credentialRef(row.id)))
+    for (const [i, path] of paths.entries()) {
+      assert.equal((await call(200, path)).data.result, i === 0 ? 'REVOKED' : 'VERIFIED')
+    }
+
+    // A fresh demo deployment changes the domain. Preserve the former receipt
+    // and proof, then restore just one new root and the individual revocation.
+    env.KEIWALLET_REGISTRY_FILE = join(scratch, 'restored.json')
+    await registryCommand('deploy')
+    await registryCommand('approve', first.school.slug, '1')
+    const restore = () => run(process.execPath, ['src/restoreDemoRegistry.js', first.school.slug], { env })
+    await restore()
+    await restore()
+    const next = JSON.parse(await readFile(env.KEIWALLET_REGISTRY_FILE, 'utf8'))
+    const restored = new Contract(next.address, next.abi, provider)
+    const current = await db.credential.findUniqueOrThrow({ where })
+    const history = (await db.staffJob.findUniqueOrThrow({ where: { id: jobId } })).batchHistory
+    assert.equal(history.length, 1)
+    assert.equal(history[0].members[0].merkleProof.root, root)
+    assert.equal(history[0].members[0].anchorTx, row.anchorTx)
+    assert.notEqual(current.merkleProof.root, root)
+    assert.equal(await restored.verifyInclusion(...args), false)
+    assert(await restored.verifyInclusion(...args.slice(0, 5), current.merkleProof.siblings))
+    assert(await restored.batchRevoked(authority, credentialRef(row.id)))
+    assert.equal((await restored.queryFilter(restored.filters.BatchAnchored(batch, authority))).length, 1)
+    assert.equal((await restored.queryFilter(restored.filters.BatchCredentialRevoked(credentialRef(row.id), authority))).length, 1)
+  })
 })

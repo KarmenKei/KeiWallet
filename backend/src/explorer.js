@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { allow, requireSession } from './session.js'
-import { checkedRegistry, deployment, issuerRef } from './registry.js'
+import { checkedRegistry, deployment, issuerRef, supportsBatches } from './registry.js'
 import { RequestError } from './security.js'
 
 export const explorer = Router()
@@ -21,10 +21,20 @@ explorer.get('/', requireSession, allow('ADMIN', 'REGISTRAR', 'AUDITOR'), async 
     const logs = start > end ? [] : await Promise.all([
       registry.filters.CredentialAnchored(null, issuer), registry.filters.CredentialRevoked(null, issuer),
       registry.filters.IssuerApproval(issuer),
+      ...(supportsBatches ? [registry.filters.BatchAnchored(null, issuer),
+        registry.filters.BatchCredentialRevoked(null, issuer)] : []),
     ].map(filter => registry.queryFilter(filter, start, end)))
     const events = await Promise.all(logs.flat().filter(log => !tx || log.transactionHash === tx.toLowerCase())
       .sort((a, b) => b.blockNumber - a.blockNumber || b.index - a.index)
       .map(async log => {
+        if (log.args.batch) {
+          const revoked = log.eventName === 'BatchCredentialRevoked'
+          return {
+            hash: log.transactionHash, block: log.blockNumber, timestamp: (await log.getBlock()).timestamp * 1000,
+            operation: revoked ? 'Batch member revoked' : 'Merkle batch · ' + log.args.size + ' credentials',
+            fingerprint: log.args.root ?? log.args.digest, status: revoked ? 'Revoked' : 'Anchored',
+          }
+        }
         const [block, entry] = await Promise.all([log.getBlock(), log.args.credential
           ? registry.credentials(log.args.credential, { blockTag: head }) : registry.issuers(issuer, { blockTag: head })])
         return {

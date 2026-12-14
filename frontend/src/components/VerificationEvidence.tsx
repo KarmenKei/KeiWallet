@@ -48,6 +48,14 @@ export default function VerificationEvidence({ verification }: { verification: V
       {evidence && (
         <details className="credential-history" open>
           <summary>Blockchain evidence</summary>
+          {evidence.merkle && <details className="batch-proof">
+            <summary>Merkle inclusion verified · {evidence.merkle.siblings.length} sibling hashes</summary>
+            <p>This credential belongs to the registered batch. Its current status is checked separately.</p>
+            <small>Leaf hash</small><code>{evidence.merkle.leaf}</code>
+            <small>Merkle root</small><code>{evidence.merkle.root}</code>
+            <a download="keiwallet-inclusion-proof.json" href={'data:application/json,' +
+              encodeURIComponent(JSON.stringify(evidence.merkle, null, 2))}>Download inclusion proof</a>
+          </details>}
           <dl className="record-details">
             <div className="record-id"><dt>Registry · Chain {evidence.chainId}</dt><dd><code>{evidence.address}</code></dd></div>
             {evidence.anchor && <div className="record-id"><dt>Issuance transaction · Block {evidence.anchor.block}</dt><dd><code>{evidence.anchor.hash}</code></dd></div>}

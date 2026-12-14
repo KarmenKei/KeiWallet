@@ -48,7 +48,7 @@ export default function Explorer() {
         <small>Block #{event.block} · {new Date(event.timestamp).toLocaleString()}</small>
         <details><summary>Transaction {event.hash.slice(0, 12)}…{event.hash.slice(-6)}</summary>
           <code>{event.hash}</code>
-          <small>{event.operation.startsWith('Issuer') ? 'Issuer key hash' : 'Credential fingerprint'}</small>
+          <small>{event.operation.startsWith('Issuer') ? 'Issuer key hash' : event.operation.startsWith('Merkle batch') ? 'Merkle root' : 'Credential fingerprint'}</small>
           <code>{event.fingerprint}</code>
         </details>
       </article>)}

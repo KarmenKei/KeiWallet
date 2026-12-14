@@ -27,6 +27,8 @@ export function view(record, now) {
     id: record.id, studentName: record.studentName, issuerName: record.issuerName,
     issueDate: record.issueDate, expirationDate: record.expirationDate, status: credentialStatus(record, now),
     holderBound: Boolean(record.holderPublicKey), chainRequired: record.chainRequired,
+    ...(record.merkleProof && { batch: { root: record.merkleProof.root, size: record.merkleProof.size,
+      index: record.merkleProof.index } }),
   }
 }
 

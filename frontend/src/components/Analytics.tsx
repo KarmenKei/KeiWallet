@@ -4,7 +4,7 @@ import { credentialNames, type CredentialKind } from '../services/credentialServ
 
 const metrics = {
   registered: 'Roster students', enrolled: 'Currently enrolled', wallets: 'Registered wallets',
-  issued: 'Credentials issued', revoked: 'Revoked', anchors: 'Anchored on chain', pending: 'Pending registry updates',
+  issued: 'Credentials issued', revoked: 'Revoked', anchors: 'Anchored on chain', issuanceTransactions: 'Issuance transactions', pending: 'Pending registry updates',
   approvals: 'Approvals given', checks: 'Verification checks', verified: 'Successful checks', failed: 'Unsuccessful checks',
   connected: 'Connected apps', partners: 'Partner reviews pending', recovery: 'Recovery requests', recovering: 'Recoveries pending',
 }
@@ -31,7 +31,7 @@ export default function Analytics() {
     {data && !error && <>
       <p>Blockchain registry · {data.registry}</p>
       <dl className="metrics">{Object.entries(metrics).map(([key, label]) =>
-        <div key={key}><dt>{label}</dt><dd>{data[key as keyof typeof metrics].toLocaleString()}</dd></div>)}</dl>
+        <div key={key}><dt>{label}</dt><dd>{data[key as keyof typeof metrics]?.toLocaleString() ?? '—'}</dd></div>)}</dl>
       <p>Checks include repeated partner requests and link views since activity tracking began. Unsuccessful checks include unavailable results.</p>
       <h3>Issued by type</h3>
       {data.types.length === 0 && <p>No credentials issued.</p>}

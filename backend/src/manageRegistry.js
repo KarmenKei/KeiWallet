@@ -27,6 +27,9 @@ try {
       console.log('Registry deployed at ' + details.address)
     } else {
       console.log('Registry already deployed at ' + deployment.address)
+      if (!deployment.abi.some(entry => entry.name === 'anchorBatch')) {
+        console.warn('Legacy registry detected. Bulk jobs still use individual anchors. Restart the local Hardhat node and demo to enable Merkle batches.')
+      }
     }
   } else if (['approve', 'suspend', 'resume'].includes(command) && slug) {
     const institution = await db.institution.findUnique({ where: { slug } })

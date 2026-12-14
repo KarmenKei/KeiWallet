@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "demo": "node scripts/demo.mjs",
+    "benchmark:merkle": "npm --prefix blockchain run benchmark",
     "test:mobile": "node scripts/test-mobile.mjs",
     "demo:mobile": "node scripts/demo.mjs --mobile",
     "transit:setup": "node scripts/setup-transit.mjs"

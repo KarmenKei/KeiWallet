@@ -12,7 +12,7 @@ analytics.get('/', async (req, res) => {
   const activities = where => db.walletActivity.count({ where: { student: { institutionId }, ...where } })
   const checks = { action: { in: ['Verification', 'Live verification', 'Enrollment check'] } }
   const [registered, enrolled, wallets, issued, revoked, anchors, pending, approvals, verified, failed,
-    recovery, recovering, connections, partners, types] = await db.$transaction([
+    recovery, recovering, connections, partners, types, receipts] = await db.$transaction([
     students({}), students({ enrollmentStatus: 'ENROLLED' }),
     students({ walletPublicKey: { not: null }, walletRecoveryAt: null }),
     credentials({}), credentials({ revokedAt: { not: null } }),
@@ -25,6 +25,7 @@ analytics.get('/', async (req, res) => {
       disconnectedAt: null, credential: { institutionId } } }),
     db.partnerApplication.count({ where: { institutionId, status: 'PENDING' } }),
     db.credential.groupBy({ by: ['kind'], where: { institutionId }, _count: true }),
+    db.$queryRaw`SELECT COUNT(DISTINCT "anchorTx")::int AS total FROM "Credential" WHERE "institutionId" = ${institutionId}`,
   ], { isolationLevel: 'RepeatableRead' })
   let registry = 'Disabled'
   if (registryEnabled) {
@@ -32,5 +33,5 @@ analytics.get('/', async (req, res) => {
     catch { registry = 'Unavailable' }
   }
   res.json({ registered, enrolled, wallets, issued, revoked, anchors, pending, approvals, verified, failed,
-    checks: verified + failed, recovery, recovering, connected: connections.length, partners, types, registry })
+    issuanceTransactions: receipts[0].total, checks: verified + failed, recovery, recovering, connected: connections.length, partners, types, registry })
 })

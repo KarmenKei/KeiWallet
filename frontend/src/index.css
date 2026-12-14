@@ -433,3 +433,9 @@ form.ops-row { align-items: flex-end; }
 .batch-list label { display: flex; gap: .7rem; align-items: baseline; padding: .45rem; overflow-wrap: anywhere; cursor: pointer; }
 .batch-list label:first-child { font-weight: bold; border-bottom: 1px solid var(--line); }
 .batch-list input, .ops-card input[type=checkbox] { width: 1rem; height: 1rem; flex: none; accent-color: var(--primary); }
+
+.batch-proof { margin: .8rem 0; padding: .8rem 1rem; border: 1px solid #cad9e5; border-radius: .8rem; background: #f4f8fb; color: #203b54; }
+.batch-proof summary { cursor: pointer; font-weight: 600; }
+.batch-proof small, .batch-proof code { display: block; margin-top: .45rem; }
+.batch-proof code { overflow-wrap: anywhere; font-size: .85rem; white-space: normal; }
+.batch-proof a { display: inline-block; margin-top: .8rem; }

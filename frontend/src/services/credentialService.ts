@@ -20,6 +20,7 @@ export type Credential = {
   issueDate: string
   expirationDate: string
   status: 'ACTIVE' | 'EXPIRED' | 'REVOKED' | 'PENDING'
+  batch?: { size: number; index: number; root: string }
   holderBound: boolean
   chainRequired: boolean
 }
@@ -42,6 +43,9 @@ export type Verification = {
   }
   evidence: {
     address: string; chainId: number
+    merkle?: { size: number; index: number; root: string; siblings: string[]; leaf: string;
+      batch: string; version: number; issuer: string; keyHash: string; deploymentId: string;
+      digest: string; reference: string }
     anchor: { hash: string; block: number } | null
     revocation: { hash: string; block: number } | null
   } | null

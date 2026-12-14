@@ -136,6 +136,9 @@ model Credential {
   revokedByName     String?
   holderPublicKey   String?
   chainRequired     Boolean               @default(false)
+  batchJobId        String?
+  batchJob          StaffJob? @relation(fields: [batchJobId], references: [id], onDelete: Restrict)
+  merkleProof       Json?
   anchorTx          String?
   anchorBlock       Int?
   revokeRequestedAt DateTime?
@@ -146,6 +149,7 @@ model Credential {
 
   @@index([institutionId, createdAt])
   @@index([studentId, createdAt])
+  @@index([batchJobId])
 }
 
 model CredentialShare {
@@ -260,6 +264,8 @@ model WalletActivity {
 }
 
 model StaffJob {
+  batchMembers  Credential[]
+  batchHistory  Json     @default("[]")
   id            String   @id @default(uuid())
   institutionId String
   actorId       String

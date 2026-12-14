@@ -1,3 +1,4 @@
+import { syncBatch } from './batches.js'
 import { db } from './db.js'
 import { digestOf } from './credentialProof.js'
 import { synchronizeRegistry } from './registry.js'
@@ -5,6 +6,9 @@ import { synchronizeRegistry } from './registry.js'
 export const historyFields = { student: { select: { studentNumber: true } } }
 
 export async function syncCredential(id, institutionId) {
+  const pending = await db.credential.findFirst({ where: { id, institutionId, anchorTx: null },
+    select: { batchJobId: true } })
+  if (pending?.batchJobId) await syncBatch(pending.batchJobId, institutionId)
   return db.$transaction(async (tx) => {
     const [locked] = await tx.$queryRaw`SELECT "id" FROM "Credential" WHERE "id" = ${id} AND "institutionId" = ${institutionId} FOR UPDATE`
     if (!locked) return null

@@ -19,6 +19,10 @@ export default function CredentialCard({ credential, children }: { credential: C
         {credential.issuerName}
         {credential.issuerCountryCode && <> · {regions.of(credential.issuerCountryCode)}</>}
       </p>
+      {credential.batch && <details className="batch-proof">
+        <summary>Merkle batch · Credential {credential.batch.index + 1} of {credential.batch.size}</summary>
+        <small>Shared root</small><code>{credential.batch.root}</code>
+      </details>}
       <dl className="record-details">
         <div className="record-id"><dt>Issued to</dt><dd>{credential.studentName}</dd></div>
         <div><dt>Issued on</dt><dd><time dateTime={credential.issueDate}>{credential.issueDate}</time></dd></div>

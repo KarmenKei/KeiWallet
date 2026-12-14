@@ -1,3 +1,4 @@
+import { batchDomain, batchRef, buildTree, verifyPath, leafHash } from './merkle.js'
 import { readFileSync } from 'node:fs'
 import { Contract, FetchRequest, JsonRpcProvider, ZeroHash, id, sha256 } from 'ethers'
 import { RequestError } from './security.js'
@@ -29,6 +30,7 @@ export const deployment = loadDeployment()
 const provider = deployment ? localProvider() : null
 const registry = deployment ? new Contract(deployment.address, deployment.abi, provider) : null
 export const registryEnabled = Boolean(registry)
+export const supportsBatches = Boolean(registry?.interface.hasFunction('anchorBatch'))
 export const issuerRef = (institutionId) => id('keiwallet:issuer:' + institutionId)
 export const credentialRef = (credentialId) => id('keiwallet:credential:' + credentialId)
 export const issuerKeyHash = (key) => sha256(Buffer.from(key, 'base64url'))
@@ -55,8 +57,8 @@ export async function requireApprovedInstitution(institution) {
   }
 }
 
-async function eventReceipt(contract, event, reference) {
-  const logs = await contract.queryFilter(contract.filters[event](reference), deployment.blockNumber)
+async function eventReceipt(contract, event, ...args) {
+  const logs = await contract.queryFilter(contract.filters[event](...args), deployment.blockNumber)
   const log = logs.at(-1)
   if (!log) throw new Error('The registry entry has no transaction event.')
   return { hash: log.transactionHash, block: log.blockNumber }
@@ -68,6 +70,21 @@ export async function synchronizeRegistry(record, digest) {
   const writer = contract.connect(await provider.getSigner(approval.signer))
   const reference = credentialRef(record.id)
   const issuer = issuerRef(record.institutionId)
+  if (record.batchJobId) {
+    const { batch, index, siblings } = record.merkleProof
+    if (!validMember(record, digest, deployment) ||
+        !await writer.verifyInclusion(issuer, batch, reference, digest, index, siblings)) {
+      throw new Error('Credential is not in the registered batch.')
+    }
+    const anchor = await eventReceipt(contract, 'BatchAnchored', batch, issuer)
+    const revoked = await writer.batchRevoked(issuer, reference)
+    let revoke = null
+    if (record.revokeRequestedAt || record.revokedAt || revoked) {
+      if (!revoked) await (await writer.revokeMember(issuer, batch, reference, digest, index, siblings)).wait()
+      revoke = await eventReceipt(contract, 'BatchCredentialRevoked', reference, issuer)
+    }
+    return { anchor, revoke }
+  }
   let entry = await contract.credentials(reference)
   if (entry.digest === ZeroHash) {
     const tx = await writer.anchor(issuer, reference, digest)
@@ -93,6 +110,23 @@ export async function inspectRegistry(record, digest) {
     const contract = await checkedRegistry()
     const reference = credentialRef(record.id)
     const expected = issuerRef(record.institutionId)
+    if (record.batchJobId) {
+      const proof = record.merkleProof
+      const batch = batchRef(record.batchJobId)
+      const [issuer, entry, revoked] = await Promise.all([
+        contract.issuers(expected), contract.batches(expected, batch), contract.batchRevoked(expected, reference),
+      ])
+      const matched = validMember(record, digest, deployment) && entry.root === proof.root && entry.size === BigInt(proof.size)
+      const anchor = matched ? await eventReceipt(contract, 'BatchAnchored', batch, expected) : null
+      const revocation = matched && revoked ? await eventReceipt(contract, 'BatchCredentialRevoked', reference, expected) : null
+      return {
+        issuerApproved: issuer.active && issuer.keyHash === issuerKeyHash(record.institution.issuerPublicKey),
+        matched, revoked: matched && revoked,
+        evidence: { address: deployment.address, chainId: 31337, anchor, revocation,
+          ...(matched && { merkle: { ...proof, reference, digest,
+            leaf: leafHash(batchDomain(proof), proof.size, proof.index, { reference, digest }) } }) },
+      }
+    }
     const [issuer, entry] = await Promise.all([contract.issuers(expected), contract.credentials(reference)])
     const matched = entry.issuer === expected && entry.digest === digest
     const anchor = matched ? await eventReceipt(contract, 'CredentialAnchored', reference) : null
@@ -105,4 +139,35 @@ export async function inspectRegistry(record, digest) {
   } catch {
     return { issuerApproved: null, matched: null, revoked: null, evidence: null }
   }
+}
+
+export function makeProofs(jobId, institution, members) {
+  const context = {
+    version: 1, chainId: 31337, address: deployment.address, deploymentId: deployment.id,
+    issuer: issuerRef(institution.id), keyHash: issuerKeyHash(institution.issuerPublicKey), batch: batchRef(jobId),
+  }
+  return buildTree(batchDomain(context), members).map(path => ({ ...context, ...path }))
+}
+
+export function validMember(record, digest, target) {
+  const proof = record.merkleProof
+  return proof?.version === 1 && proof.chainId === 31337 && proof.address === target.address &&
+    proof.deploymentId === target.id && proof.issuer === issuerRef(record.institutionId) &&
+    proof.batch === batchRef(record.batchJobId) && proof.keyHash === issuerKeyHash(record.institution.issuerPublicKey) &&
+    verifyPath(batchDomain(proof), { reference: credentialRef(record.id), digest }, proof)
+}
+
+// Read before broadcasting so a crash after confirmation can reuse the same event.
+export async function publishRoot(institution, { issuer, batch, root, size }) {
+  const contract = await checkedRegistry()
+  const approval = await requireApprovedInstitution(institution)
+  if (issuer !== issuerRef(institution.id)) throw new Error('Wrong issuer.')
+  let entry = await contract.batches(issuer, batch)
+  if (!entry.size) {
+    const writer = contract.connect(await provider.getSigner(approval.signer))
+    await (await writer.anchorBatch(issuer, batch, root, size)).wait()
+    entry = await contract.batches(issuer, batch)
+  }
+  if (entry.root !== root || entry.size !== BigInt(size)) throw new Error('Batch commitment conflict.')
+  return eventReceipt(contract, 'BatchAnchored', batch, issuer)
 }

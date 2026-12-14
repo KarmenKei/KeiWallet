@@ -82,9 +82,8 @@ try {
   const services = { api, music, transit }
   dashboard = await startDashboard(services, env.KEIWALLET_HEALTH_KEY, () => mobile)
   for (const task of ['db:generate','db:migrate','db:bootstrap']) await run('backend','npm',['run',task],env)
-  if (!existsSync(resolve(root,'blockchain/artifacts/contracts/CredentialRegistry.sol/CredentialRegistry.json'))) {
-    await run('blockchain','npm',['run','compile'],process.env)
-  }
+  // Hardhat checks cached artifacts against contract sources before deploying.
+  await run('blockchain','npm',['run','compile'],process.env)
   await serve('blockchain',['scripts/local-node.mjs'],env,async () => {
     const res = await get(env.KEIWALLET_CHAIN_RPC, { method:'POST', body: JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_chainId',params:[]}) })
     return (await res.json()).result === '0x7a69'
