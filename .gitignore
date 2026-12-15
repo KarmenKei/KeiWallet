@@ -21,3 +21,6 @@ partners/campus-transit/*.sqlite*
 
 # Local QBFT network, validator keys and application state
 blockchain/.consortium/
+
+# Locally pinned public verifier configuration
+verifier/trust.json

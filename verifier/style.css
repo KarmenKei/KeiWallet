@@ -1,0 +1,21 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #f4f6f2; color: #142f29; font: 16px/1.55 system-ui, sans-serif }
+header { display: flex; align-items: center; justify-content: space-between; padding: 20px 6%; border-bottom: 1px solid #d5dfda; background: white }
+strong { font-size: 1.15rem; letter-spacing: -.03em }
+b { display: inline-grid; place-items: center; background: #125548; color: white; border-radius: 10px; width: 36px; height: 36px; margin-right: .4rem }
+main { max-width: 640px; margin: clamp(36px,9vh,110px) auto; padding: 0 20px }
+h1,h2 { line-height: 1.1; margin: 0; letter-spacing: -.04em }
+h1 { font-size: clamp(2rem,6vw,3rem) }
+p,span,aside,dt { color: #526761 }
+form,section { margin: 24px 0; border-radius: 18px; background: white; padding: clamp(18px,4vw,30px); border: 1px solid #d5dfda }
+label { font-weight: 650 }
+button,input { display: block; font: inherit; width: 100%; padding: 14px; border-radius: 10px }
+input { margin: 12px 0 20px; border: 1px dashed #87a49b; background: #fafcf9 }
+button { border: 0; color: white; background: #125548; font-weight: 650; cursor: pointer }
+button:hover { background: #093e34 }
+button:disabled { opacity: .65 }
+span,aside { font-size: .875rem }
+section { border-left: 5px solid #ae6822 }
+section[data-result=VERIFIED] { border-color: #23845d }
+dl { display: grid; grid-template-columns: 30% 1fr; gap: 8px; margin: 0 }
+dd { margin: 0; overflow-wrap: anywhere }

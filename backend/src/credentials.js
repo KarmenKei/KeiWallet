@@ -1,3 +1,4 @@
+import { portableCredential } from './portableCredential.js'
 import { validProof } from './walletProof.js'
 import { CredentialKind } from '@prisma/client'
 import { logActivity } from './activity.js'
@@ -8,7 +9,7 @@ import { db } from './db.js'
 import { issuerPublicKey, readIssuerPrivateKey } from './issuerKeys.js'
 import { assessCredential, signedBytes, view } from './credentialProof.js'
 import { historyFields, requestRevocation, syncCredential } from './credentialLifecycle.js'
-import { registryEnabled, requireApprovedInstitution } from './registry.js'
+import { deployment, registryEnabled, requireApprovedInstitution } from './registry.js'
 import { isSecret, makeSecret, RequestError, secretHash } from './security.js'
 import { allow, requireSession } from './session.js'
 
@@ -225,6 +226,21 @@ studentCredentials.get('/activity', async (req, res) => {
     ...(typeof req.query.before === 'string' && { cursor: { id: req.query.before }, skip: 1 }),
   })
   res.json({ events: events.slice(0, 50), more: events.length > 50 })
+})
+
+studentCredentials.post('/:id/export', async (req, res) => {
+  const record = await db.credential.findFirst({
+    where: { id: req.params.id, student: { accountId: req.account.id }, institutionId: req.account.institutionId },
+    include: { institution: { select: { issuerPublicKey: true } } },
+  })
+  if (!record) throw new RequestError(404, 'Credential not found.')
+  if (!record.chainRequired || !record.anchorTx) throw new RequestError(409, 'A confirmed registry anchor is required.')
+  const { result, evidence } = await assessCredential(record)
+  if (result === 'REGISTRY_UNAVAILABLE') throw new RequestError(503, 'Registry unavailable. Retry before downloading.')
+  if (result !== 'VERIFIED') throw new RequestError(409, 'Only verified, active credentials can be exported.')
+  const document = portableCredential(record, { ...evidence, deploymentId: deployment.id })
+  await logActivity(record.studentId, 'Student wallet', 'Credential export', 'Created')
+  res.json(document)
 })
 
 studentCredentials.post('/:id/share', async (request, response) => {

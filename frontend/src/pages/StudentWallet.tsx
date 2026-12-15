@@ -5,7 +5,7 @@ import CredentialCard from '../components/CredentialCard'
 import ConnectedApps from '../components/ConnectedApps'
 import WalletKeySetup from '../components/WalletKeySetup'
 import Workspace from '../components/Workspace'
-import type { Account } from '../services/accountApi'
+import { request, type Account } from '../services/accountApi'
 import { credentialApi, verifyLink, type Credential } from '../services/credentialService'
 
 export default function StudentWallet({ account }: { account: Account }) {
@@ -24,6 +24,23 @@ export default function StudentWallet({ account }: { account: Account }) {
       .catch((error: Error) => { if (current) setError(error.message) })
     return () => { current = false }
   }, [tab])
+
+  async function download(id: string) {
+    if (!window.confirm('This file includes your name, student and institution IDs, certificate details, and public keys. Anyone with a copy can read it. Downloaded copies cannot be recalled. Continue?')) return
+    setCreatingLink(true)
+    setError('')
+    try {
+      const file = await request('student/credentials/' + encodeURIComponent(id) + '/export', {})
+      const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'keiwallet-' + id + '.json'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 10000)
+    } catch (err) {
+      setError((err as Error).message)
+    } finally { setCreatingLink(false) }
+  }
 
   async function createLink(id: string) {
     setCreatingLink(true)
@@ -62,6 +79,8 @@ export default function StudentWallet({ account }: { account: Account }) {
                 <div className="actions">
                   <button className="action action-secondary" disabled={creatingLink}
                     onClick={() => void createLink(credential.id)}>Create verification link</button>
+                  {credential.chainRequired && <button className="action action-secondary" disabled={creatingLink}
+                    onClick={() => void download(credential.id)}>Download credential (JSON)</button>}
                 </div>
               )}
               {share?.id === credential.id && (

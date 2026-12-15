@@ -20,6 +20,10 @@ The [four-validator Besu walkthrough](docs/consortium.md) covers persistent issu
 
 The [council demo](docs/governance.md) adds three-of-four university voting for admission, suspension, reinstatement, transaction-key rotation and emergency revocation. Run `npm run test:governance` to exercise the contracts without changing either saved network.
 
+### Independent verification
+
+Students can download a signed JSON credential from the wallet. The [Phase 4 walkthrough](docs/portable-credentials.md) shows how to verify it after stopping the wallet API. The [standalone verifier](verifier/README.md) checks signatures, Merkle proofs and registry status. Live partner eligibility still requires enrollment and consent checks.
+
 ## Staff workspace and blockchain explorer
 
 For bulk enrollment issuance, see the [Merkle batch walkthrough, proof format and gas benchmarks](docs/merkle-batches.md). Run `npm run benchmark:merkle` from the project root to reproduce the measurements on an isolated Hardhat chain.

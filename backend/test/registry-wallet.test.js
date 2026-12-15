@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
-import { Contract, id } from 'ethers'
+import { Contract, id, keccak256 } from 'ethers'
 import { localProvider, issuerRef, credentialRef } from '../src/registry.js'
 import { issuerPublicKey } from '../src/issuerKeys.js'
 import { digestOf, signedBytes } from '../src/credentialProof.js'
@@ -146,6 +146,26 @@ test('anchors credentials, approves one live proof, and revokes lost wallet keys
   const identityPath = 'admin/students/' + first.student.student.id + '/identity'
   await call(404, identityPath, { department: 'Computing' }, outsideAdmin)
   await call(204, identityPath, { department: 'Computing' }, admin)
+  const download = 'student/credentials/' + record.id + '/export'
+  await call(404, download, {}, outsideStudent)
+  await call(403, download, {}, admin)
+  const exported = (await call(200, download, {}, student)).data
+  assert.equal(exported.format, 'keiwallet.credential.v1')
+  assert.equal(exported.credential.id, record.id)
+  assert.equal(Boolean(exported.batch), useBatch)
+  assert.equal(exported.registry.deploymentId, deployment.id)
+  assert.deepEqual(Object.keys(exported.credential).sort(), [
+    'detail','expirationDate','holderPublicKey','id','institutionId','issueDate','issuerName','kind','studentId','studentName',
+  ])
+  async function independent(file, expected) {
+    if (process.env.KEIWALLET_TEST_EXPORT !== 'yes') return
+    const { verifyDocument } = await import('../../verifier/verify.js')
+    const trust = { ports: [Number(new URL(process.env.KEIWALLET_CHAIN_RPC || 'http://127.0.0.1:8545').port)],
+      chainId: 31337, address: deployment.address, deploymentId: deployment.id, blockNumber: deployment.blockNumber,
+      codeHash: keccak256(await provider.getCode(deployment.address)), genesis: (await provider.getBlock(0)).hash }
+    assert.equal((await verifyDocument(file, trust)).result, expected)
+  }
+  await independent(exported, 'VERIFIED')
   const showId = 'student/credentials/' + record.id + '/share'
   await call(403, showId, { identity: true }, student)
   const timestamp = Date.now()
@@ -159,6 +179,7 @@ test('anchors credentials, approves one live proof, and revokes lost wallet keys
   const award = (await call(201, 'admin/credentials', {
     studentId: first.student.student.id, kind: 'DIPLOMA', detail: 'BSc Computing', issueDate, expirationDate,
   }, admin)).data.credential
+  await independent((await call(200, 'student/credentials/' + award.id + '/export', {}, student)).data, 'VERIFIED')
   const awardShare = (await call(201, 'student/credentials/' + award.id + '/share', {}, student)).data
   const awardPath = 'verify/' + awardShare.token
   assert.equal((await call(200, awardPath)).data.credential.detail, 'BSc Computing')
@@ -467,6 +488,8 @@ test('anchors credentials, approves one live proof, and revokes lost wallet keys
   assert.equal((await call(200, recoverPath, {}, admin)).data.complete, true)
   const revoked = (await call(200, sharedPath)).data
   assert.equal(revoked.result, 'REVOKED')
+  await call(409, download, {}, student)
+  await independent(exported, 'REVOKED')
   assert.equal((await plan()).state, 'STANDARD')
   assert.equal(useBatch ? await registry.batchRevoked(issuerRef(first.school.id), credentialRef(record.id))
     : (await registry.credentials(credentialRef(record.id))).revoked, true)

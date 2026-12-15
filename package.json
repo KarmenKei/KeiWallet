@@ -16,6 +16,10 @@
     "governance:start": "KEIWALLET_GOVERNANCE=1 npm run consortium:start",
     "governance:setup": "KEIWALLET_GOVERNANCE=1 npm run consortium:setup",
     "demo:governance": "KEIWALLET_GOVERNANCE=1 npm run demo:consortium",
-    "test:governance": "cd blockchain && npm run compile && node scripts/governance-test.mjs"
+    "test:governance": "cd blockchain && npm run compile && node scripts/governance-test.mjs",
+    "verifier:trust": "node scripts/verifier-trust.mjs",
+    "verifier": "npm --prefix verifier start",
+    "test:portable": "KEIWALLET_CHAIN_MODE=qbft npm --prefix blockchain run compile && node backend/test/portable.mjs",
+    "verifier:pack": "mkdir -p dist && zip -q -FS dist/KeiWallet-verifier.zip verifier/README.md verifier/package.json verifier/package-lock.json verifier/app.js verifier/cli.js verifier/index.html verifier/integrity.js verifier/server.js verifier/style.css verifier/verify.js"
   }
 }

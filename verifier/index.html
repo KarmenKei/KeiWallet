@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KeiWallet · Independent verifier</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header><strong><b>K</b> KeiWallet</strong><span>Independent verifier</span></header>
+<main>
+  <h1>Check a credential</h1>
+  <p>Choose a JSON file exported from a student wallet. This verifier checks its signature and reads the trusted university registry directly.</p>
+  <form>
+    <label for="file">Credential file</label>
+    <input id="file" type="file" accept=".json,application/json" required>
+    <button type="submit">Verify credential</button>
+  </form>
+  <section aria-live="polite" hidden>
+    <h2></h2>
+    <p id="reason"></p>
+    <dl></dl>
+  </section>
+  <aside>Files are processed on this computer and are not saved by the verifier. A valid certificate alone cannot prove current enrollment, control of a wallet or eligibility for a discount.</aside>
+</main>
+</body>
+</html>

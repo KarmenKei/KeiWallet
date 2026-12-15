@@ -1,0 +1,9 @@
+{
+  "name": "keiwallet-verifier",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22.13" },
+  "scripts": { "start": "node server.js", "verify": "node cli.js" },
+  "dependencies": { "ethers": "6.17.0" }
+}
