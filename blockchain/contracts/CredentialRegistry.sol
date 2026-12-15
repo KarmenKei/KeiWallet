@@ -8,7 +8,7 @@ contract CredentialRegistry {
     address public immutable operator;
     bytes32 public immutable deploymentId;
     mapping(bytes32 => Issuer) public issuers;
-    mapping(address => bytes32) private issuerOfSigner;
+    mapping(address => bytes32) internal issuerOfSigner;
     mapping(bytes32 => Entry) public credentials;
 
     error Unauthorized();

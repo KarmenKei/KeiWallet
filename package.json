@@ -6,6 +6,16 @@
     "benchmark:merkle": "npm --prefix blockchain run benchmark",
     "test:mobile": "node scripts/test-mobile.mjs",
     "demo:mobile": "node scripts/demo.mjs --mobile",
-    "transit:setup": "node scripts/setup-transit.mjs"
+    "transit:setup": "node scripts/setup-transit.mjs",
+    "consortium:init": "KEIWALLET_CHAIN_MODE=qbft node blockchain/scripts/consortium.mjs init",
+    "consortium:start": "KEIWALLET_CHAIN_MODE=qbft node blockchain/scripts/consortium.mjs start",
+    "consortium:status": "KEIWALLET_CHAIN_MODE=qbft node blockchain/scripts/consortium.mjs status",
+    "consortium:setup": "KEIWALLET_CHAIN_MODE=qbft node scripts/consortium-app.mjs setup",
+    "demo:consortium": "KEIWALLET_CHAIN_MODE=qbft node scripts/consortium-app.mjs",
+    "test:consortium": "KEIWALLET_CHAIN_MODE=qbft npm --prefix blockchain run compile && node backend/test/qbft.mjs",
+    "governance:start": "KEIWALLET_GOVERNANCE=1 npm run consortium:start",
+    "governance:setup": "KEIWALLET_GOVERNANCE=1 npm run consortium:setup",
+    "demo:governance": "KEIWALLET_GOVERNANCE=1 npm run demo:consortium",
+    "test:governance": "cd blockchain && npm run compile && node scripts/governance-test.mjs"
   }
 }

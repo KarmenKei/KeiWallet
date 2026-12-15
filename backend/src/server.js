@@ -1,3 +1,5 @@
+import { governance, reconcileEmergency } from './governance.js'
+import { governed } from './consortium.js'
 import { jobs, startJobs } from './jobs.js'
 import { staff } from './staff.js'
 import { explorer } from './explorer.js'
@@ -49,6 +51,7 @@ app.get('/api/demo-health', async (req, res) => {
 app.use('/api/auth', accounts)
 app.use('/api/admin/staff', staff)
 app.use('/api/admin/jobs', jobs)
+if (governed) app.use('/api/admin/governance', governance)
 app.use('/api/admin/explorer', explorer)
 app.use('/api/developers', developers)
 app.use('/api/admin/partners', reviews)
@@ -82,6 +85,7 @@ app.use((error, request, response, next) => {
 })
 
 await db.$connect()
+if (governed) await reconcileEmergency(await checkedRegistry())
 const stopJobs = await startJobs()
 const server = app.listen(port, '127.0.0.1', () => {
   console.log(`KeiWallet API listening on http://127.0.0.1:${server.address().port}`)

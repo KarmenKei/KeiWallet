@@ -8,7 +8,7 @@ const institutions = [
   { slug: 'harusora-institute', name: 'Harusora Institute of Technology', countryCode: 'JP' },
   { slug: 'yunhe-academy', name: 'Yunhe International Academy', countryCode: 'CN' },
 ]
-const accountFile = './.network-accounts.json'
+const accountFile = process.env.KEIWALLET_NETWORK_ACCOUNTS || './.network-accounts.json'
 
 async function demoAccounts() {
   try {
@@ -33,7 +33,7 @@ try {
     })
     console.log(institution.name + ' · ' + adminEmail)
   }
-  console.log('Local passwords are in backend/.network-accounts.json.')
+  console.log('Local passwords are in ' + accountFile)
 } catch (error) {
   console.error(error.name?.startsWith('PrismaClient')
     ? 'The network could not be provisioned. Check database migrations and issuer keys.'

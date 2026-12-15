@@ -1,7 +1,7 @@
 import { db } from './db.js'
 import { isSecret, makeSecret, RequestError, secretHash } from './security.js'
 
-const cookieName = 'keiwallet_session'
+const cookieName = process.env.KEIWALLET_GOVERNANCE === '1' ? 'keiwallet_council_session' : process.env.KEIWALLET_CHAIN_MODE === 'qbft' ? 'keiwallet_qbft_session' : 'keiwallet_session'
 const sessionLifetime = 8 * 60 * 60 * 1000
 const options = {
   httpOnly: true,

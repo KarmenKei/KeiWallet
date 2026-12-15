@@ -134,3 +134,10 @@
   .staff-content .ops-pager { margin-top: .75rem; }
   .staff-content .action { padding-inline: .72rem; }
 }
+
+.council details { border-top: 1px solid var(--edge); padding-block: .45rem; }
+.council details[open] { padding-bottom: 1rem; }
+.council h3 { margin: 0; }
+.council select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.council code { white-space: normal; }
+.council details > div + div { margin-top: 1rem; }

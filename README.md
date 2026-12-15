@@ -12,6 +12,14 @@ Open [KeiMusic](http://127.0.0.1:4200) or [your wallet](http://localhost:5173/#a
 
 KeiMusic checks enrollment when offering student pricing and checks again when the student reserves. A confirmed ticket keeps its booked price.
 
+## Persistent blockchain
+
+The [four-validator Besu walkthrough](docs/consortium.md) covers persistent issuance, university signers, network health and the quorum test. This optional wallet profile runs on port 5273. The regular demo still uses Hardhat.
+
+### University governance
+
+The [council demo](docs/governance.md) adds three-of-four university voting for admission, suspension, reinstatement, transaction-key rotation and emergency revocation. Run `npm run test:governance` to exercise the contracts without changing either saved network.
+
 ## Staff workspace and blockchain explorer
 
 For bulk enrollment issuance, see the [Merkle batch walkthrough, proof format and gas benchmarks](docs/merkle-batches.md). Run `npm run benchmark:merkle` from the project root to reproduce the measurements on an isolated Hardhat chain.
