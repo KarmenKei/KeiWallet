@@ -1,25 +1,33 @@
-# KeiWallet Figma template
+# KeiWallet desktop templates
 
-These SVG artboards are a Figma-importable design set based on the current KeiWallet app structure:
+Import the 34 SVGs by dragging them onto a Figma Design canvas. The frames reproduce the core KeiWallet web app and independent verifier with fictional data. Full pages use a 1440 px viewport and expand vertically as needed. Header and menu studies are cropped. Keep the SVGs grouped, frame each selection, and check the fonts before adjusting spacing. The concert and bus apps have their own interfaces outside this set.
 
-- `home-landing.svg` — public home page and overview of university, student, and verifier roles
-- `account-sign-in.svg`, `student-activation.svg`, `student-password-reset.svg` — sign-in and account access states
-- `university-dashboard.svg` — staff student roster
-- `roster-import-preview.svg` — CSV upload and review before applying roster changes
-- `issuer-issue-certificate.svg` — enrollment certificate issuance and preview
-- `issuer-issued-certificates.svg` — status, history, and revocation management
-- `student-wallet.svg` — student certificate wallet and sharing panel
-- `wallet-key-setup.svg` — browser key setup, how it works, and registrar-assisted recovery
-- `public-verifier-input.svg`, `public-verifier.svg` — opening a shared link and reviewing its result
-- `live-verification-request.svg` — verifier request with QR code and waiting state
-- `student-approve-request.svg` — student review and approval of a live request
-- `header-template.svg` — shared header reference with public, account, staff, and student variants
-- `issuer-student-registration.svg` — registrar’s manual student registration form
-- `issuer-student-account-actions.svg` — activation email, password reset, and wallet recovery states
-- `issuer-revoke-confirmation.svg` — certificate revocation confirmation
+## Prototype routes
 
-All screen artboards use the same header geometry, KeiWallet wordmark, and K avatar. The right-aligned context label follows the page role: `Verify` for public verification pages, `Account` for account access, `University workspace` for staff pages, and `Student wallet` for student pages. `header-template.svg` shows the four label variants together.
+Use the Prototype tab to connect the following frames manually. Connect buttons with On click → Navigate to. Use Open overlay for menus if you crop away the duplicate header. The SVGs contain editable vector elements and text. Import can change font rendering, shadows and gradients. There are no native components, live requests or working QR credentials in the files.
 
-In Figma, create or open a design file, then drag the SVG files onto the canvas (or use **File → Place image**). The text and vector elements can be edited after import. Each artboard is 1440 × 1000 px. Colors follow the current app palette: navy `#122943`, blue `#17478F`, mint `#BCF5DC`, and pale blue `#F6F9FD`.
+| Journey | Frames in order |
+|---|---|
+| Sign in | home-landing → account-sign-in → wallet-key-setup → student-wallet |
+| Student access | student-activation or student-password-reset → account-sign-in |
+| Wallet tabs | student-wallet ↔ student-id, student-connected-apps, student-history |
+| Public check | public-verifier-input → public-verifier |
+| Live proof | live-verification-request → student-approve-request on the student's device |
+| Partner approval | student-partner-consent → student-connected-apps |
+| Registrar | university-dashboard → issuer-student-registration or roster-import-preview → issuer-student-account-actions |
+| Issuing | university-dashboard → issuer-issue-certificate → issuer-issued-certificates → issuer-revoke-confirmation |
+| Monitoring | university-dashboard → batch-jobs, university-analytics or blockchain-explorer → university-council |
+| Administration | university-dashboard → staff-accounts or partner-review |
+| Other entry points | developer-portal, system-universities and independent-verifier have separate audiences |
+| Shared navigation | public-header, header-template, student-account-menu, staff-account-menu |
 
-These are design mockups, not application code or a live prototype. The screens use fictional student data. SVG text and vector elements can be edited after import.
+## Refresh from the website
+
+Run from the repository root with Playwright and its Chromium available to Node. Set NODE_PATH for a separate Playwright install and CHROME_BIN for a custom Chromium executable. The generator intercepts browser requests and serves local bundles and fixtures. No database, passwords or running servers are needed.
+
+```sh
+npm --prefix frontend run build
+node design/render-artboards.cjs
+```
+
+Set ARTBOARDS to another directory to preview changes before overwriting SVGs. Update fixtures and selectors when workflows change. Re-export the four matching thesis figures with rsvg-convert after reviewing the frames.

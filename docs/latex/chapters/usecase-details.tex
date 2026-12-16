@@ -1,0 +1,40 @@
+Зураг~\ref{fig:use}-т KeiWallet-ийн 19 үндсэн хэрэглээний тохиолдлыг нэг хүрээнд үзүүлэв. Бүтэн шугам нь оролцогчийн үүргийг, «include» нь заавал гүйцэтгэх үйлдлийг, «extend» нь тодорхой нөхцөлд нэмэгдэх үйлдлийг заана \cite{uml}.
+
+\fig{KeiWallet системийн хэрэглээний тохиолдол ба тэдгээрийн хамаарал}{fig:use}{
+\begin{tikzpicture}[goal/.style={ellipse,draw,fill=black!3,minimum height=13.6mm,inner sep=0pt},
+captiontext/.style={align=center,font=\sffamily\fontsize{9.4}{10.8}\selectfont,inner sep=0pt},
+dep/.style={dashed,-{Stealth[open]}},
+kind/.style={font=\sffamily\scriptsize,inner sep=0pt}]
+\draw[rounded corners] (1.65,1.04) rectangle (13.55,-16.3);
+\node[tag] at (7.6,1.04){\textbf{KeiWallet}};
+\actor{reg}{.31}{-2.5}{Бүртгэгч}
+\actor{council}{.31}{-6.55}{Зөвлөлийн\\гишүүн}
+\actor{help}{.31}{-8.65}{Дэмжлэгийн\\ажилтан}
+\actor{adm}{.31}{-11.25}{Сургуулийн\\админ}
+\actor{dev}{.31}{-13.7}{Хөгжүүлэгч}
+\actor{stu}{14.65}{-3.4}{Оюутан}
+\actor{part}{14.65}{-9.35}{Түншийн\\сервер}
+\actor{ver}{14.65}{-13.6}{Гаднын\\шалгагч}
+\foreach \id/\row/\txt in {01/0/Бүртгэл импортлох,02/1/Баримт олгох,14/2/Багцаар олгох,15/3/Баримт цуцлах,16/4/Санал өгөх,06/5/Түлхүүр сэргээх,08/6/Ажилтан удирдах,09/7/Апп зөвшөөрөх,10/8/API түлхүүр авах}{
+\node[goal,minimum width=36mm] (u\id) at (3.72,{-1.7*\row}){};
+\node[captiontext] at (u\id){UC\id\\\txt};}
+\foreach \id/\row/\txt in {03/0/Данс идэвхжүүлэх,04/1/Холбоос үүсгэх,17/2/Файл татах,05/3/Хүсэлт батлах,07/4/Түнш салгах,11/5/Хүсэлт үүсгэх,12/6/Эрх лавлах,19/7/Нотолгоо хүсэх,13/8/Холбоосоор шалгах,18/9/Файлаар шалгах}{
+\node[goal,minimum width=36mm] (u\id) at (11.52,{-1.7*\row}){};
+\node[captiontext] at (u\id){UC\id\\\txt};}
+\foreach \a/\b in {reg/01,reg/02,reg/14,council/16,help/06,adm/08,adm/09,dev/10}{\draw (\a)--(u\b.west);}
+\foreach \a/\b in {stu/03,stu/04,stu/17,part/11,part/12,ver/19,ver/13}{\draw (\a)--(u\b.east);}
+\draw (reg)--(1.38,-3.08)--(1.38,-5.1)--(u15.west);
+\draw (ver)--(13.84,-14.05)--(13.84,-15.3)--(u18.east);
+\draw (stu)--(13.82,-3.92)--(13.82,-5.1)--(u05.east);
+\draw (stu)--(13.82,-3.92)--(13.82,-6.8)--(u07.east);
+\foreach \name/\y/\txt in {owner/-2.55/{Баримтын\\эзнийг шалгах},proof/-5.1/{Гарын үсгийг\\шалгах},key/-9.35/{API түлхүүр\\шалгах},detail/-13.6/{Нотолгоог\\дэлгэж харах}}{
+\node[goal,fill=white,minimum width=28mm] (\name) at (7.12,\y){};
+\node[captiontext] at (\name){\txt};}
+\foreach \id/\dest/\side in {04/owner/above,17/owner/below,05/proof/above,11/key/above,12/key/below}{
+\draw[dep] (u\id)--node[kind,xshift=-3pt,\side=10pt]{«include»}(\dest);}
+\draw[dep] (detail)--node[kind,above=9pt]{«extend»}(u13);
+\end{tikzpicture}}
+
+\textbf{Хуваалцах эрх.} UC04, UC17-д баримтын эзнийг, UC11, UC12-т түншийн API түлхүүрийг шалгана. Оюутан UC07-оор түншийг салгахад баримт хүчинтэй хэвээр үлдэнэ.
+
+\textbf{Шалгах арга.} UC13-д багцын баримтын Мерклийн замыг систем заавал шалгана. Шалгагч хүсвэл нотолгоог дэлгэж харна. UC18-д шалгагч оюутнаас авсан JSON файлыг KeiWallet-ийн бие даасан шалгагчаар шалгана.

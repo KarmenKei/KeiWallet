@@ -11,7 +11,7 @@ arr/.style={->},reply/.style={->,dashed}}
 \newcommand{\cls}[5]{\node[draw,inner sep=0pt,fill=white] (#1) at (#2,#3)
 {\begin{tabular}{@{}c@{}}\rule{0pt}{14pt}\textbf{#4}\\[2pt]\hline
 \hspace{1.5mm}\begin{minipage}{38mm}\raggedright\footnotesize\vspace{4pt}#5\vspace{4pt}\end{minipage}\hspace{1.5mm}\end{tabular}};}
-\newcommand{\rel}[4]{\draw (#1)--node[pos=.23,tag]{#3}node[pos=.77,tag]{#4}(#2);}
+\newcommand{\rel}[5][above]{\draw (#2)--node[pos=.23,tag,#1,inner sep=1pt]{#4}node[pos=.77,tag,#1,inner sep=1pt]{#5}(#3);}
 \newenvironment{seq}[5]{\begin{tikzpicture}[x=1cm,y=1.04cm]
 \foreach \p/\x/\n in {a/0/{#1},b/4.15/{#2},c/8.30/{#3},d/12.45/{#4}}{
 \coordinate (\p) at (\x,0);

@@ -43,7 +43,7 @@
 \captionof{table}{#1}\label{#2}\noindent\begin{tabularx}{\linewidth}{@{}#3@{}}\toprule #4\bottomrule\end{tabularx}\par\endgroup\medskip}
 \newcommand{\fig}[3]{\par\medskip\noindent\begin{minipage}{\linewidth}\centering\singlespacing
 #3\par\captionof{figure}{#1}\label{#2}\end{minipage}\par\medskip}
-\newcommand{\pic}[3]{\fig{#1}{#2}{\includegraphics[width=.99\linewidth]{figures/#3.pdf}}}
+\newcommand{\pic}[3]{\fig{#1}{#2}{\includegraphics[width=.99\linewidth,height=14cm,keepaspectratio]{figures/#3.pdf}}}
 \input{figures/uml}
 \begin{document}
 \hypersetup{pageanchor=false}
@@ -58,8 +58,12 @@
 \clearpage\pagenumbering{arabic}
 \input{chapters/intro}
 \input{chapters/research}
+\input{chapters/blockchain-theory}
+\input{chapters/blockcerts}
 \input{chapters/analysis}
+\input{chapters/blockchain-analysis}
 \input{chapters/design}
+\input{chapters/blockchain-design}
 \input{chapters/evaluation}
 \input{chapters/references}
 \end{document}

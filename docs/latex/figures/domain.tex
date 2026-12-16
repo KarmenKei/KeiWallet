@@ -1,0 +1,45 @@
+% The analysis model assigns responsibilities, independent of the storage layout.
+\begin{tikzpicture}[line width=.55pt,draw=black!80,
+field/.style={anchor=west,inner sep=0pt,font=\sffamily\fontsize{9.1}{10.5}\selectfont},
+mult/.style={font=\sffamily\fontsize{8.5}{9}\selectfont,inner sep=1pt,fill=white},
+role/.style={mult,text=black!80}]
+\newcommand{\modelbox}[8]{%
+\begin{scope}[shift={(#2,#3)}]
+\node[minimum width=44mm,minimum height=29mm,inner sep=0pt,outer sep=0pt] (#1) at (0,0){};
+\fill[black!9] (-2.2,.76) rectangle (2.2,1.45);
+\draw (-2.2,-1.45) rectangle (2.2,1.45)
+ (-2.2,.76)--(2.2,.76) (-2.2,-.37)--(2.2,-.37);
+\node[font=\sffamily\bfseries\small] at (0,1.1){#4};
+\node[field] at (-2.05,.43){− #5};
+\node[field] at (-2.05,-.035){− #6};
+\node[field] at (-2.05,-.69){+ #7};
+\node[field] at (-2.05,-1.14){+ #8};
+\end{scope}}
+\modelbox{staff}{0}{0}{Ажилтан}{нэр: String}{үүрэг: Үүрэг}{олгох(о: Оюутан)}{цуцлах(б: Баримт)}
+\modelbox{uni}{5.93}{0}{Их сургууль}{нэр: String}{эрх: Төлөв}{батлах(б: Баримт)}{олгохЭрхтэй(): Boolean}
+\modelbox{stu}{11.86}{0}{Оюутан}{дугаар: String}{төлөв: СуралцахТөлөв}{суралцажБуй(): Boolean}{салгах(т: Түнш)}
+\modelbox{batch}{0}{-4.65}{Олголтын багц}{үндэс: Хэш}{тоо: Integer}{үндэсТооцох(): Хэш}{зам(б: Баримт): Зам}
+\modelbox{cred}{5.93}{-4.65}{Баримт}{төрөл: БаримтынТөрөл}{дуусах: Date}{шалгах(): ҮрДүн}{цуцлах()}
+\modelbox{wallet}{11.86}{-4.65}{Хэтэвч}{нийтийнТүлхүүр: String}{төлөв: Төлөв}{батлах(х: Хүсэлт)}{татах(б: Баримт): Файл}
+\modelbox{share}{0}{-9.3}{Хуваалцах холбоос}{дуусах: DateTime}{танихМэдээлэл: Boolean}{идэвхтэй(): Boolean}{шалгах(): ҮрДүн}
+\modelbox{req}{5.93}{-9.3}{\textit{Хүсэлт}}{шалгагч: String}{дуусах: DateTime}{батлах(н: Нотолгоо)}{шалгах(): Boolean}
+\modelbox{grant}{11.86}{-9.3}{Зөвшөөрөл}{эхлэх: DateTime}{төгсгөл: DateTime [0..1]}{идэвхтэй(): Boolean}{цуцлах()}
+\modelbox{once}{0}{-14.1}{Нэг удаагийн хүсэлт}{/үрДүн: ҮрДүн [0..1]}{харахЭрх: Токен}{үрДүнАвах(): ҮрДүн}{дууссан(): Boolean}
+\modelbox{app}{5.93}{-14.1}{Түнш}{нэр: String}{төлөв: Төлөв}{хүсэлтҮүсгэх(): Хүсэлт}{эрхЛавлах(): Хариу}
+\modelbox{ongoing}{11.86}{-14.1}{Түншийн хүсэлт}{/түншийнНэр: String}{/эрхтэй: Boolean}{эрхОлгох(): Зөвшөөрөл}{дахинШалгах(): Хариу}
+\newcommand{\horizontalrel}[4]{\draw (#1.east)--node[mult,above,pos=.22]{#3}node[mult,below,pos=.78]{#4}(#2.west);}
+\newcommand{\verticalrel}[5]{\draw (#1.south)--node[pos=.15,mult,right]{#3}node[pos=.50,role,right]{#4}node[pos=.85,mult,right]{#5}(#2.north);}
+\horizontalrel{staff}{uni}{0..*}{1}
+\horizontalrel{uni}{stu}{1}{0..*}
+\horizontalrel{batch}{cred}{0..1}{1..*}
+\horizontalrel{app}{ongoing}{1}{0..*}
+\verticalrel{uni}{cred}{1}{олгоно}{0..*}
+\verticalrel{stu}{wallet}{1}{эзэмшинэ}{0..1}
+\verticalrel{cred}{req}{0..1}{ашиглана}{0..*}
+\draw (staff.south east)--node[mult,above,pos=.24]{0..1}node[mult,below,pos=.76]{0..*}(cred.north west);
+\draw (stu.south west)--node[mult,above,pos=.24]{1}node[mult,below,pos=.76]{0..*}(cred.north east);
+\draw (share.north east)--node[mult,below,pos=.24]{0..*}node[mult,above,pos=.76]{1}(cred.south west);
+\draw[-{Diamond[length=3.8mm,width=2.6mm]}] (grant.south)--node[mult,right,pos=.15]{0..1}node[mult,right,pos=.67]{1}(ongoing.north);
+\draw (once.north)--(0,-11.7)--(10.45,-11.7)--(10.45,-12.65);
+\draw[-{Triangle[open,length=3.5mm,width=4.3mm]}] (5.93,-11.7)--(req.south);
+\end{tikzpicture}
